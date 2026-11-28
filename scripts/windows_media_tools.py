@@ -134,8 +134,11 @@ def build(lock, cache, work, output):
     shutil.copy2(lame / "COPYING", notices / "LAME-LGPL.txt")
     shutil.copy2(lock, notices / "source-lock.json")
     shutil.copy2(__file__, notices / "build-windows-tools.py")
-    for copyright in Path("/usr/share/doc").glob("gcc-mingw-w64-x86-64-posix/copyright"):
-        shutil.copy2(copyright, notices / "MinGW-GCC-copyright.txt")
+    for pattern in ("gcc*mingw*/copyright", "mingw-w64*/copyright"):
+        for copyright in Path("/usr/share/doc").glob(pattern):
+            shutil.copy2(copyright, notices / f"{copyright.parent.name}-copyright.txt")
+    for name in ("GPL-3", "LGPL-2.1"):
+        shutil.copy2(Path("/usr/share/common-licenses") / name, notices / f"GNU-{name}.txt")
     with zipfile.ZipFile(archives["node"]) as package:
         root = f"node-v{specs['node']['version']}-win-x64"
         (output / "node.exe").write_bytes(package.read(f"{root}/node.exe"))
