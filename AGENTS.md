@@ -31,6 +31,8 @@ Priorité utilisateur du 29 octobre 2026 : valider le parcours essentiel sur Mac
 
 Vérifier les garanties utiles : persistance, chemins portables, migrations, reprise d'import, protection de l'API locale et lecture. Réutiliser les contrôles déjà réussis ; compléter uniquement les garanties affectées ou encore non vérifiées. La recette Mac distingue les contrôles du navigateur et du moteur de l'écoute physique et de l'utilisation dans le logiciel de musique, à confirmer par l'utilisateur.
 
+Décision du 28 novembre 2026 (#134) : l’installateur Windows doit inclure FFmpeg, ffprobe et Node. Une compilation croisée des outils depuis leurs sources sur Ubuntu standard est autorisée, avec versions/empreintes figées, notices et sources correspondantes dans le paquet. Vérifier Diagnostic et conversion MP3 avec PATH minimal ; ne pas demander de modification du PATH utilisateur. Le périmètre Mac reste inchangé.
+
 ## Budget GitHub Actions
 
 Décision utilisateur du 3 novembre 2026, qui remplace la restriction manuelle du 29 octobre : le dépôt étant public, la CI applicative est automatique sur les PR vers main (Dependabot compris) et les push sur main, sur un runner standard ubuntu-latest. Le job conserve le nom stable Checks et un runner de repli pour les événements sans inputs. Ne pas remettre ces déclenchements en mode exclusivement manuel.

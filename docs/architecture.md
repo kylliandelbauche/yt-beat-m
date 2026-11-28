@@ -33,6 +33,12 @@ La fenêtre charge cette seule origine HTTP locale : Range, médias et protectio
 
 Le binaire figé redispatche les appels internes `-m yt_dlp` vers le module embarqué : `sys.executable` n’est plus un interpréteur Python. Les outils FFmpeg/ffprobe/Node restent des prérequis d’import dans cette tranche ; leur distribution autonome, leurs licences et les signatures appartiennent à un prochain lot. Le DMG produit est un artefact de test local sur l’architecture du Mac de compilation. Les tests Chromium ne remplacent pas la recette WKWebView ; la compilation Windows et la distribution publique restent non validées. Détails dans [la recette desktop](design/122-desktop-mvp.md).
 
+## Outils privés de Windows — #134
+
+Le job standard Ubuntu compile FFmpeg/ffprobe avec MinGW et LAME, en LGPL sans modules GPL/nonfree, et récupère le binaire officiel Node. `desktop/windows-tools.lock.json` fige les versions, URL et SHA256. Le cache est indexé par ce verrou et la recette ; un artefact du même workflow est vérifié puis copié dans `engine/tools` avant NSIS. Sources FFmpeg/LAME, licences Node et recette sont incluses dans ce répertoire, sans bibliothèque ni préférences utilisateur.
+
+Avant le moteur et avant toute réentrée yt-dlp, le point d’entrée figé Windows place ce répertoire en tête du PATH de son seul processus. Les sous-processus héritent de ce choix ; ni registre Windows ni PATH de l’utilisateur ne sont modifiés. Diagnostic propose une réparation de l’application pour un composant manquant dans cette distribution. Aucun changement de schéma, API native Tauri ou permission supplémentaire. Mac et développement conservent leurs outils système.
+
 ## ADR-002 — Bibliothèque transportable
 
 ```text

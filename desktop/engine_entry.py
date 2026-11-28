@@ -3,6 +3,9 @@
 import sys
 
 if __name__ == "__main__":
+    from yt_beat_m.bundled_tools import configure_tools
+
+    configure_tools()
     if sys.argv[1:3] == ["-m", "yt_dlp"]:
         from yt_dlp import main
 
