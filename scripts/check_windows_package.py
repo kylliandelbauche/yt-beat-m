@@ -5,11 +5,16 @@ import ctypes
 import hashlib
 import http.client
 import json
+import math
 import os
 import subprocess
 import tempfile
 import time
+import wave
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Thread
 from uuid import UUID
 
 import psutil
@@ -81,7 +86,7 @@ def state(pid):
 
 
 def request(port, method, path, body=None, headers=None):
-    c = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+    c = http.client.HTTPConnection("127.0.0.1", port, timeout=20)
     try:
         c.request(method, path, body, headers or {})
         r = c.getresponse()
@@ -100,6 +105,101 @@ def stop(process):
             process.wait(timeout=10)
             raise AssertionError("Windows application did not exit normally") from None
     assert process.returncode == 0, "Windows application failed"
+
+
+def conversion(installed, root, env):
+    """Real yt-dlp download and MP3 encoding with only the installed components."""
+    original_path = env["PATH"]
+    tools = installed / "engine/tools"
+    assert all((tools / n).is_file() for n in ("node.exe", "ffmpeg.exe", "ffprobe.exe"))
+    assert (tools / "licenses/sources/ffmpeg-9.1.tar.xz").is_file()
+    assert (tools / "licenses/sources/lame-3.100.tar.gz").is_file()
+    license_check = subprocess.run(
+        [str(tools / "ffmpeg.exe"), "-L"],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=True,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    )
+    license_text = " ".join((license_check.stdout + license_check.stderr).split())
+    assert "GNU Lesser General Public License" in license_text
+    assert "--enable-gpl" not in license_text and "--enable-nonfree" not in license_text
+    js = subprocess.run(
+        [str(tools / "node.exe"), "-e", "process.stdout.write(String(6 * 7))"],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=True,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    )
+    assert js.stdout == "42"
+    with wave.open(str(root / "test.wav"), "wb") as audio:
+        audio.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+        audio.writeframes(
+            b"".join(
+                int(5000 * math.sin(i * 2 * math.pi * 440 / 16000)).to_bytes(
+                    2, "little", signed=True
+                )
+                for i in range(16000)
+            )
+        )
+    server = ThreadingHTTPServer(
+        ("127.0.0.1", 0), partial(SimpleHTTPRequestHandler, directory=str(root))
+    )
+    thread = Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    target = root / "converted.mp3"
+    try:
+        subprocess.run(
+            [
+                str(installed / "engine/beat-m-engine.exe"),
+                "-m",
+                "yt_dlp",
+                "--ignore-config",
+                "--no-plugin-dirs",
+                "--no-playlist",
+                "--no-js-runtimes",
+                "--js-runtimes",
+                "node",
+                "-x",
+                "--audio-format",
+                "mp3",
+                "-o",
+                str(root / "converted.%(ext)s"),
+                f"http://127.0.0.1:{server.server_port}/test.wav",
+            ],
+            env=env,
+            timeout=45,
+            check=True,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+    probe = subprocess.run(
+        [
+            str(tools / "ffprobe.exe"),
+            "-v",
+            "error",
+            "-show_entries",
+            "stream=codec_name",
+            "-of",
+            "json",
+            str(target),
+        ],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=True,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    )
+    assert json.loads(probe.stdout)["streams"][0]["codec_name"] == "mp3"
+    assert target.stat().st_size > 1000 and env["PATH"] == original_path
 
 
 def main():
@@ -138,6 +238,7 @@ def main():
             "BEAT_M_DESKTOP_PREFERENCES": str(preferences),
             "PATH": os.pathsep.join((str(system / "System32"), str(system))),
         }
+        conversion(installed, root, env)
         for expected in (False, True):
             app = subprocess.Popen(
                 [str(binary)], env=env, creationflags=subprocess.CREATE_NO_WINDOW
@@ -156,6 +257,10 @@ def main():
                 port = info["port"]
                 assert request(port, "GET", "/api/health")[0] == 200
                 assert request(port, "GET", "/")[0] == 200
+                diagnostics = json.loads(request(port, "GET", "/api/diagnostics")[1])
+                assert diagnostics["ready"], (
+                    "Installed components must be ready without a user PATH"
+                )
                 status, body = request(
                     port, "GET", f"/api/beats/{identity}/audio", headers={"Range": "bytes=32-63"}
                 )
@@ -197,6 +302,11 @@ def main():
             "restart",
             "owned-engine-stop",
             "media-preserved",
+            "bundled-tools-diagnostic-ready",
+            "node-javascript",
+            "ytdlp-download-mp3-conversion",
+            "ffprobe-mp3",
+            "component-sources-and-notices",
         ],
         "manual_pending": ["physical-listening", "native-file-dialog-interaction", "DAW"],
     }

@@ -1,6 +1,8 @@
 """Build the native desktop prototype; never include a library or preferences."""
 
 import argparse
+import hashlib
+import json
 import os
 import platform
 import shutil
@@ -70,6 +72,17 @@ def prepare():
     if destination.exists():
         shutil.rmtree(destination)
     shutil.copytree(ROOT / ".local/desktop-build/dist/beat-m-engine", destination)
+    if os.name == "nt":
+        tools = DESKTOP / "src-tauri/resources/windows-tools"
+        manifest = json.loads((tools / "tools-manifest.json").read_text(encoding="utf-8"))
+        expected = json.loads((DESKTOP / "windows-tools.lock.json").read_text(encoding="utf-8"))
+        if manifest["sources"] != expected:
+            raise RuntimeError("Les outils Windows ne correspondent pas au verrou de versions.")
+        for name in ("ffmpeg.exe", "ffprobe.exe", "node.exe"):
+            with (tools / name).open("rb") as stream:
+                if hashlib.file_digest(stream, "sha256").hexdigest() != manifest["files"][name]:
+                    raise RuntimeError("L’empreinte d’un outil Windows ne correspond pas.")
+        shutil.copytree(tools, destination / "tools")
 
 
 def main():
