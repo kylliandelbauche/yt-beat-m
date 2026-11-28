@@ -81,7 +81,7 @@ jobs:
           path: |
             desktop/src-tauri/resources/engine
             desktop/src-tauri/target/release/bundle/nsis
-          key: windows-package-v1-${{ steps.image.outputs.version }}-${{ hashFiles('backend/yt_beat_m/**/*.py', 'backend/yt_beat_m/**/*.sql', 'uv.lock', 'frontend/src/**', 'frontend/public/**', 'frontend/*.json', 'frontend/*.ts', 'frontend/index.html', 'desktop/package*.json', 'desktop/engine_entry.py', 'desktop/src-tauri/src/**', 'desktop/src-tauri/Cargo.*', 'desktop/src-tauri/tauri*.json', 'desktop/src-tauri/build.rs', 'desktop/src-tauri/icons/**', 'desktop/splash/**', 'desktop/src-tauri/resources/windows-tools/tools-manifest.json', 'scripts/desktop.py') }}
+          key: windows-package-v1-${{ steps.image.outputs.version }}-${{ hashFiles('backend/yt_beat_m/**/*.py', 'backend/yt_beat_m/**/*.sql', 'uv.lock', 'frontend/src/**', 'frontend/public/**', 'frontend/*.json', 'frontend/*.ts', 'frontend/index.html', 'desktop/package*.json', 'desktop/engine_entry.py', 'desktop/src-tauri/src/**', 'desktop/src-tauri/Cargo.*', 'desktop/src-tauri/tauri*.json', 'desktop/src-tauri/build.rs', 'desktop/src-tauri/icons/**', 'desktop/splash/**', 'desktop/src-tauri/capabilities/**', 'desktop/src-tauri/resources/windows-tools/tools-manifest.json', 'desktop/windows-tools.lock.json', 'scripts/windows_media_tools.py', 'scripts/desktop.py', '.github/workflows/windows-desktop.yml') }}
       - if: steps.package-cache.outputs.cache-hit != 'true'
         run: uv run --locked --group desktop python scripts/desktop.py build
       - name: Rust validation
