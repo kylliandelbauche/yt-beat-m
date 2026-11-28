@@ -33,6 +33,8 @@ Vérifier les garanties utiles : persistance, chemins portables, migrations, rep
 
 Décision du 28 novembre 2026 (#134) : l’installateur Windows doit inclure FFmpeg, ffprobe et Node. Une compilation croisée des outils depuis leurs sources sur Ubuntu standard est autorisée, avec versions/empreintes figées, notices et sources correspondantes dans le paquet. Vérifier Diagnostic et conversion MP3 avec PATH minimal ; ne pas demander de modification du PATH utilisateur. Le périmètre Mac reste inchangé.
 
+Décision ultérieure du 28 novembre 2026 : ne plus lancer de VM ou runner Windows pour tester, y compris sur GitHub. Cette instruction remplace les autorisations de tests Windows ci-dessus. Le workflow Windows est manuel et désactivé côté GitHub ; aucun nouveau lancement sans demande explicite de l’utilisateur. Conserver les vérifications locales/Ubuntu et les résultats Windows déjà obtenus, sans les relancer.
+
 ## Budget GitHub Actions
 
 Décision utilisateur du 3 novembre 2026, qui remplace la restriction manuelle du 29 octobre : le dépôt étant public, la CI applicative est automatique sur les PR vers main (Dependabot compris) et les push sur main, sur un runner standard ubuntu-latest. Le job conserve le nom stable Checks et un runner de repli pour les événements sans inputs. Ne pas remettre ces déclenchements en mode exclusivement manuel.

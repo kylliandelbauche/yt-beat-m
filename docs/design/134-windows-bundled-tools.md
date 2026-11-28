@@ -8,4 +8,6 @@ Pour construire Windows localement, récupérer l’artefact `windows-media-tool
 
 La recette du setup installé utilise seulement System32/Windows dans son PATH de départ. Elle exige Diagnostic prêt, une exécution JavaScript avec Node inclus, un téléchargement yt-dlp depuis un serveur HTTP local de test et sa conversion WAV→MP3 avec les outils inclus, puis ffprobe vérifie le codec. Les garanties #132 de fenêtre, lecture Range, persistance, redémarrage et arrêt sont conservées. Les médias sont synthétiques ; aucune bibliothèque personnelle ni import YouTube tiers n’est utilisé en CI. Écoute physique, sélecteurs natifs et DAW demeurent à confirmer sur le poste utilisateur.
 
+À la demande de l’utilisateur du 28 novembre, les déclenchements automatiques Windows sont retirés et le workflow est désactivé côté GitHub. Aucun nouveau runner/VM Windows pour tester sans demande explicite. La recette Windows déjà terminée avec succès est conservée ; les contrôles locaux et Checks Ubuntu restent utilisés.
+
 Références : [distribution FFmpeg](https://ffmpeg.org/download.html), [licences FFmpeg](https://ffmpeg.org/legal.html), [LAME](https://lame.sourceforge.io/about.php), [Node](https://nodejs.org/en/download).
