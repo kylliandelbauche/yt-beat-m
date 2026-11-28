@@ -123,7 +123,7 @@ def conversion(installed, root, env):
         check=True,
         creationflags=subprocess.CREATE_NO_WINDOW,
     )
-    license_text = license_check.stdout + license_check.stderr
+    license_text = " ".join((license_check.stdout + license_check.stderr).split())
     assert "GNU Lesser General Public License" in license_text
     assert "--enable-gpl" not in license_text and "--enable-nonfree" not in license_text
     js = subprocess.run(

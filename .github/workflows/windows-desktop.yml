@@ -72,13 +72,32 @@ jobs:
       - name: Backend tests
         run: uv run --locked --group desktop pytest -q --tb=short -o faulthandler_timeout=30
         timeout-minutes: 5
-      - run: uv run --locked --group desktop python scripts/desktop.py build
+      - name: Record runner image
+        id: image
+        run: '"version=$env:ImageVersion" >> $env:GITHUB_OUTPUT'
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: package-cache
+        with:
+          path: |
+            desktop/src-tauri/resources/engine
+            desktop/src-tauri/target/release/bundle/nsis
+          key: windows-package-v1-${{ steps.image.outputs.version }}-${{ hashFiles('backend/yt_beat_m/**/*.py', 'backend/yt_beat_m/**/*.sql', 'uv.lock', 'frontend/src/**', 'frontend/public/**', 'frontend/*.json', 'frontend/*.ts', 'frontend/index.html', 'desktop/package*.json', 'desktop/engine_entry.py', 'desktop/src-tauri/src/**', 'desktop/src-tauri/Cargo.*', 'desktop/src-tauri/tauri*.json', 'desktop/src-tauri/build.rs', 'desktop/src-tauri/icons/**', 'desktop/splash/**', 'desktop/src-tauri/resources/windows-tools/tools-manifest.json', 'scripts/desktop.py') }}
+      - if: steps.package-cache.outputs.cache-hit != 'true'
+        run: uv run --locked --group desktop python scripts/desktop.py build
       - name: Rust validation
+        if: steps.package-cache.outputs.cache-hit != 'true'
         working-directory: desktop/src-tauri
         run: |
           cargo fmt --check
           cargo clippy --locked --release -- -D warnings
           cargo test --locked --release
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.package-cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            desktop/src-tauri/resources/engine
+            desktop/src-tauri/target/release/bundle/nsis
+          key: ${{ steps.package-cache.outputs.cache-primary-key }}
       - name: Frozen engine and installed application
         run: |
           $env:BEAT_M_TEST_ENGINE = "$pwd/desktop/src-tauri/resources/engine/beat-m-engine.exe"
