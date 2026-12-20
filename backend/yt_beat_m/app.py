@@ -1,6 +1,7 @@
 """Local API and same-origin static interface."""
 
 import secrets
+import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated
@@ -76,10 +77,11 @@ def create_app(
     dev: bool = False,
     frontend: Path | None = None,
     preferences: Path | None = None,
+    closing: threading.Event | None = None,
 ) -> FastAPI:
-    directory_picker = DirectoryPicker()
-    audio_picker = DirectoryPicker(audio=True)
-    image_picker = DirectoryPicker(image=True)
+    directory_picker = DirectoryPicker(closing=closing)
+    audio_picker = DirectoryPicker(audio=True, closing=closing)
+    image_picker = DirectoryPicker(image=True, closing=closing)
     manager = LibraryManager(
         preferences
         if preferences is not None

@@ -1,0 +1,9 @@
+{
+  "productName": "Beat m",
+  "version": "0.1.4",
+  "bundle": {
+    "macOS": {
+      "signingIdentity": "-"
+    }
+  }
+}
