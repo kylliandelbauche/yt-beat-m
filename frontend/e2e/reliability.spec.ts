@@ -3,6 +3,86 @@ import { expect, test } from "@playwright/test";
 const title = "R&B Mélancolique";
 const identity = "00000000-0000-0000-0000-000000000001";
 
+test("au démarrage seul le dernier échec est proposé, jamais un échec suivi d’un succès", async ({
+  page,
+}) => {
+  const failed = {
+    id: "ancien",
+    source_url: "https://youtu.be/PROGRESS001",
+    state: "failed",
+    stage: "failed",
+    progress: null,
+    error_message: "Dépendance absente : node.",
+    beat_id: null,
+  };
+  const success = {
+    ...failed,
+    id: "réussi",
+    state: "completed",
+    stage: "completed",
+    progress: 100,
+    error_message: null,
+    beat_id: identity,
+  };
+  const interrupted = {
+    ...failed,
+    id: "interrompu",
+    source_url: "https://youtu.be/PROGRESS002",
+    state: "interrupted",
+    stage: "interrupted",
+    error_message: null,
+  };
+  let jobs: Record<string, unknown>[] = [failed];
+  let submissions = 0;
+  await page.route("**/api/imports", (route) => {
+    if (route.request().method() === "POST") submissions++;
+    return route.fulfill({ json: { jobs } });
+  });
+  const field = page.locator("#youtube-url");
+  const feedback = page.locator(".import-panel");
+  const retry = feedback.getByRole("button", { name: "Réessayer" });
+  await page.goto("/");
+  await expect(field).toHaveValue(failed.source_url);
+  await expect(retry).toBeEnabled();
+  await expect(feedback.getByRole("alert")).toHaveText(failed.error_message);
+
+  jobs = [success, failed];
+  const loaded = page.waitForResponse("**/api/imports");
+  await page.reload();
+  await (await loaded).finished();
+  await expect(
+    page.getByRole("button", { name: `Écouter ${title}`, exact: true }),
+  ).toBeVisible();
+  await expect(field).toHaveValue("");
+  await expect(
+    feedback.getByRole("button", { name: "Importer la prod" }),
+  ).toBeEnabled();
+  await expect(feedback.getByRole("alert")).toHaveCount(0);
+  await expect(feedback.getByRole("progressbar")).toHaveCount(0);
+
+  jobs = [interrupted, success, failed];
+  await page.reload();
+  await expect(field).toHaveValue(interrupted.source_url);
+  await expect(retry).toBeEnabled();
+  await expect(feedback.getByRole("alert")).toContainText("Import interrompu");
+
+  const running = {
+    ...interrupted,
+    id: "actif",
+    state: "running",
+    stage: "downloading",
+    progress: 30,
+  };
+  jobs = [{ ...failed, state: "queued", stage: "queued" }, running, success];
+  await page.reload();
+  await expect(field).toHaveValue(running.source_url);
+  await expect(feedback.getByRole("progressbar")).toHaveAttribute(
+    "aria-valuenow",
+    "30",
+  );
+  expect(submissions).toBe(0);
+});
+
 test("reprendre un import au rechargement conserve son lien et sa relance", async ({
   page,
 }) => {

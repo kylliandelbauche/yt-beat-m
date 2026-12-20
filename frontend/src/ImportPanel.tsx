@@ -23,6 +23,18 @@ const stages: Record<string, string> = {
   interrupted: "Import interrompu",
 };
 
+function resumableJob(jobs: Job[]) {
+  // The API returns newest first. An earlier failure may already have succeeded on retry.
+  const latest = jobs[0];
+  return (
+    jobs.find((job) => job.state === "running") ??
+    jobs.find((job) => job.state === "queued") ??
+    (latest && ["failed", "interrupted"].includes(latest.state)
+      ? latest
+      : undefined)
+  );
+}
+
 export function ImportPanel({
   onImported,
   onShowBeat,
@@ -69,13 +81,7 @@ export function ImportPanel({
         setTrackingError("");
         let refreshed = false;
         if (!initialized.current) {
-          const resumable =
-            result.jobs.find((job) =>
-              ["running", "queued"].includes(job.state),
-            ) ||
-            result.jobs.find((job) =>
-              ["failed", "interrupted"].includes(job.state),
-            );
+          const resumable = resumableJob(result.jobs);
           if (resumable?.source_url)
             setUrl((current) => current || resumable.source_url);
         }
@@ -206,10 +212,8 @@ export function ImportPanel({
   }
 
   const currentJob =
-    jobs.find((job) => job.state === "running") ||
-    jobs.find((job) => job.state === "queued") ||
-    jobs.find((job) => job.id === focusedJob) ||
-    jobs.find((job) => ["failed", "interrupted"].includes(job.state));
+    resumableJob(jobs) ??
+    jobs.find((job) => job.id === focusedJob && job.state === "completed");
   const active = currentJob && ["queued", "running"].includes(currentJob.state);
   const failed =
     currentJob && ["failed", "interrupted"].includes(currentJob.state);
