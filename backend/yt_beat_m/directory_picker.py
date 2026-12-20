@@ -4,6 +4,7 @@ import json
 import subprocess
 import sys
 import threading
+import time
 
 from yt_beat_m.library import LibraryBusyError, LibraryError
 
@@ -49,11 +50,48 @@ WINDOWS_FILE_SCRIPT = (
 )
 
 
+def _mac_desktop_dialog(command: list[str], closing: threading.Event) -> str:
+    """Reap just this picker when the desktop window or its parent pipe closes."""
+    if closing.is_set():
+        return ""
+    with subprocess.Popen(
+        command,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        encoding="utf-8",
+    ) as dialog:
+        deadline = time.monotonic() + 300
+        try:
+            while not closing.is_set():
+                try:
+                    output, _ = dialog.communicate(timeout=0.25)
+                except subprocess.TimeoutExpired:
+                    if time.monotonic() >= deadline:
+                        raise
+                    continue
+                if dialog.returncode:
+                    raise subprocess.CalledProcessError(dialog.returncode, command)
+                return output
+            return ""
+        finally:
+            if dialog.poll() is None:
+                dialog.kill()
+
+
 class DirectoryPicker:
-    def __init__(self, system: str | None = None, *, audio: bool = False, image: bool = False):
+    def __init__(
+        self,
+        system: str | None = None,
+        *,
+        audio: bool = False,
+        image: bool = False,
+        closing: threading.Event | None = None,
+    ):
         self.system = system or sys.platform
         self.audio = audio
         self.image = image
+        self._closing = closing
         self._lock = threading.Lock()
 
     def choose(self) -> str | None:
@@ -100,6 +138,9 @@ class DirectoryPicker:
                     "Sélecteur natif disponible sur Mac et Windows. Tu peux saisir le chemin."
                 )
             try:
+                if self.system == "darwin" and self._closing is not None:
+                    output = _mac_desktop_dialog(command, self._closing)
+                    return output.removesuffix("\n") or None
                 result = subprocess.run(
                     command,
                     capture_output=True,

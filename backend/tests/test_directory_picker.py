@@ -1,5 +1,8 @@
 import json
 import subprocess
+import sys
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import Mock
 
 import pytest
@@ -44,6 +47,56 @@ def test_cancellation_is_not_an_error(monkeypatch, system, output):
         subprocess, "run", lambda *a, **k: subprocess.CompletedProcess([], 0, output, "")
     )
     assert DirectoryPicker(system).choose() is None
+
+
+@pytest.mark.parametrize(
+    "kind,marker",
+    [({}, "choose folder"), ({"audio": True}, "public.mp3"), ({"image": True}, "public.png")],
+)
+def test_desktop_shutdown_reaps_an_open_mac_picker(monkeypatch, kind, marker):
+    launched = threading.Event()
+    closing = threading.Event()
+    children = []
+    popen = subprocess.Popen
+
+    def fake_dialog(command, **kwargs):
+        assert command[:2] == ["/usr/bin/osascript", "-e"] and marker in command[2]
+        process = popen([sys.executable, "-c", "import time; time.sleep(10)"], **kwargs)
+        children.append(process)
+        launched.set()
+        return process
+
+    monkeypatch.setattr(subprocess, "Popen", fake_dialog)
+    picker = DirectoryPicker("darwin", closing=closing, **kind)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        result = pool.submit(picker.choose)
+        try:
+            assert launched.wait(timeout=3)
+        finally:
+            closing.set()
+        assert result.result(timeout=3) is None
+    assert children[0].returncode is not None
+    assert picker.choose() is None
+    assert len(children) == 1
+
+
+def test_desktop_mac_picker_preserves_result_after_timeout_poll(monkeypatch):
+    popen = subprocess.Popen
+
+    def fake_dialog(command, **kwargs):
+        return popen(
+            [
+                sys.executable,
+                "-c",
+                "import sys,time; time.sleep(.35); print(sys.argv[1])",
+                "/Été d'hiver/",
+            ],
+            **kwargs,
+        )
+
+    monkeypatch.setattr(subprocess, "Popen", fake_dialog)
+    picker = DirectoryPicker("darwin", closing=threading.Event())
+    assert picker.choose() == "/Été d'hiver/"
 
 
 @pytest.mark.parametrize("kind,extension", [("audio", "*.mp3"), ("image", "*.png")])

@@ -19,7 +19,8 @@ async def serve(preferences: Path, frontend: Path) -> None:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
-        app = create_app(port=port, frontend=frontend, preferences=preferences)
+        closing = threading.Event()
+        app = create_app(port=port, frontend=frontend, preferences=preferences, closing=closing)
         server = uvicorn.Server(
             uvicorn.Config(
                 app,
@@ -34,6 +35,8 @@ async def serve(preferences: Path, frontend: Path) -> None:
             # The pipe is private and held open by the Rust parent. EOF handles
             # normal closure and parent crashes without depending on its PID.
             sys.stdin.buffer.read()
+            # Release open native dialogs before Uvicorn waits for their requests.
+            closing.set()
             server.should_exit = True
 
         threading.Thread(target=watch_parent, daemon=True).start()
@@ -45,6 +48,7 @@ async def serve(preferences: Path, frontend: Path) -> None:
                 print(json.dumps({"port": port}), flush=True)
             await task
         finally:
+            closing.set()
             server.should_exit = True
             if not task.done():
                 await task
