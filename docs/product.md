@@ -2,6 +2,12 @@
 
 Date de référence : 24 octobre 2026.
 
+## Application Mac autonome — #138 (20 décembre 2026)
+
+Le DMG local contient `Beat m.app` pour Mac Apple Silicon. L’ouverture et les imports ne nécessitent aucune installation complémentaire ni configuration du terminal. Le choix de bibliothèque reste explicite au premier démarrage, avec reprise de la dernière bibliothèque desktop si elle est accessible. Les imports YouTube nécessitent Internet. La recherche et la lecture utilisent les fichiers locaux.
+
+Cette décision remplace le prérequis d’outils externes du prototype Mac #122. Aucun changement de format, de compte ou de synchronisation. La diffusion publique notariée reste distincte de cette livraison locale. Voir [construction et vérification](design/138-macos-autonome.md).
+
 ## Priorité actualisée — 29 octobre 2026
 
 L'utilisateur reporte Windows et donne la priorité à une validation essentielle sur Mac, puis aux pages Beatmakers (#62) et Mes sons (#11), développées une à une à partir de Paper. La recette Windows et le lancement à double-clic sont différés et ne bloquent plus ces fonctionnalités. Le lancement documenté existant reste utilisable. Les chemins relatifs et les garanties de conservation des bibliothèques restent nécessaires. Les mentions Mac/Windows ci-dessous décrivent l'objectif initial de portabilité, sans constituer un critère de sortie de la phase Mac actuelle.

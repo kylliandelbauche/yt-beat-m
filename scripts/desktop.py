@@ -1,4 +1,4 @@
-"""Build the native desktop prototype; never include a library or preferences."""
+"""Build the desktop application without including a library or preferences."""
 
 import argparse
 import hashlib
@@ -72,7 +72,27 @@ def prepare():
     if destination.exists():
         shutil.rmtree(destination)
     shutil.copytree(ROOT / ".local/desktop-build/dist/beat-m-engine", destination)
-    if os.name == "nt":
+    if platform.system() == "Darwin":
+        run(
+            "uv",
+            "run",
+            "--locked",
+            "--group",
+            "desktop",
+            "python",
+            "scripts/macos_media_tools.py",
+            str(DESKTOP / "macos-tools.lock.json"),
+            str(ROOT / ".local/macos-tools/sources"),
+            str(destination / "tools"),
+            "--engine-notices",
+        )
+        shutil.copyfile(ROOT / "LICENSE", destination / "tools/licenses/Beat-m-MIT.txt")
+        for package in ("react", "react-dom", "scheduler"):
+            shutil.copyfile(
+                ROOT / f"frontend/node_modules/{package}/LICENSE",
+                destination / f"tools/licenses/{package}.txt",
+            )
+    elif os.name == "nt":
         tools = DESKTOP / "src-tauri/resources/windows-tools"
         manifest = json.loads((tools / "tools-manifest.json").read_text(encoding="utf-8"))
         expected = json.loads((DESKTOP / "windows-tools.lock.json").read_text(encoding="utf-8"))
@@ -91,6 +111,8 @@ def main():
     args = parser.parse_args()
     if platform.system() not in {"Darwin", "Windows"}:
         parser.error("Construire sur Mac pour le DMG ou sur Windows pour le .exe.")
+    if platform.system() == "Darwin" and platform.machine() != "arm64":
+        parser.error("Le paquet Mac embarque Node pour Apple Silicon uniquement.")
     prepare()
     if args.action != "prepare":
         run("npm", "run", args.action, cwd=DESKTOP)

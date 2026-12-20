@@ -1,5 +1,7 @@
 # Prototype desktop Tauri — #122
 
+> Référence historique. La [version Mac autonome #138](138-macos-autonome.md) remplace les prérequis et chemins de sortie de ce prototype.
+
 Décision du 25 novembre 2026 : valider le contenant desktop avant de remplacer Python par Rust. React, le catalogue et les médias restent identiques. Ce prototype Mac local n’est pas une version publique signée.
 
 ## Construction et usage

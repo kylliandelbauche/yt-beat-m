@@ -39,6 +39,14 @@ Le job standard Ubuntu compile FFmpeg/ffprobe avec MinGW et LAME, en LGPL sans m
 
 Avant le moteur et avant toute réentrée yt-dlp, le point d’entrée figé Windows place ce répertoire en tête du PATH de son seul processus. Les sous-processus héritent de ce choix ; ni registre Windows ni PATH de l’utilisateur ne sont modifiés. Diagnostic propose une réparation de l’application pour un composant manquant dans cette distribution. Aucun changement de schéma, API native Tauri ou permission supplémentaire. Mac et développement conservent leurs outils système.
 
+## Application Mac autonome — #138
+
+Pour macOS arm64, Tauri conserve l’identifiant du prototype et les préférences du moteur desktop. Le paquet 0.1.4 contient React, les migrations, le moteur Python figé et ses outils privés. Le verrou Mac fige Node et les deux sources audio. Les empreintes SHA-256 sont vérifiées avant extraction. FFmpeg et ffprobe sont compilés avec LAME, le SDK système et la conversion des pochettes en JPEG. Les archives audio, la recette et les notices sont livrées avec les outils.
+
+Seul le moteur figé sur Mac remplace son propre PATH par le répertoire embarqué puis les dossiers système macOS. Cette initialisation s’applique aussi à la réentrée yt-dlp. Les variables de configuration de Node héritées sont retirées. Les modes navigateur et développement conservent leurs outils système. Aucun nouveau privilège Tauri ni changement de schéma.
+
+La [vérification du DMG](design/138-macos-autonome.md) porte sur une copie déplacée après éjection. Elle complète la CI Ubuntu et fait partie du lancement Mac manuel.
+
 ## ADR-002 — Bibliothèque transportable
 
 ```text

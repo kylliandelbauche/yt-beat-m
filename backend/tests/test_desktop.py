@@ -10,10 +10,14 @@ import socket
 import subprocess
 import sys
 import threading
+import wave
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from uuid import UUID
 
 import pytest
+from PIL import Image
 from yt_beat_m.library import Library
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -100,6 +104,9 @@ def test_owned_port_origin_audio_persistence_and_pipe_shutdown(tmp_path, frozen)
                 assert port != other.getsockname()[1]
                 assert request(port, "GET", "/api/health")[0] == 200
                 assert request(port, "GET", "/")[0] == 200
+                if frozen and sys.platform == "darwin":
+                    status, payload, _ = request(port, "GET", "/api/diagnostics")
+                    assert status == 200 and json.loads(payload)["ready"], payload
                 assert request(port, "GET", "/api/session", headers={"Host": "evil.test"})[0] == 400
                 assert (
                     request(port, "GET", "/api/session", headers={"Origin": "https://evil.test"})[0]
@@ -172,6 +179,102 @@ def test_frozen_downloader_dispatch():
         check=True,
     )
     assert result.stdout.strip() == version("yt-dlp")
+
+
+@pytest.mark.skipif(sys.platform != "darwin", reason="Apple Silicon package only")
+def test_frozen_macos_media_and_cover(tmp_path):
+    """Run the shipping tools against loopback media, without a developer PATH."""
+    binary = os.environ.get("BEAT_M_TEST_ENGINE")
+    if not binary:
+        pytest.skip("Set BEAT_M_TEST_ENGINE to verify the macOS media tools")
+    engine = Path(binary).resolve()
+    tools = engine.parent / "tools"
+    env = {"HOME": str(tmp_path), "PATH": minimal_path(), "LANG": "en_US.UTF-8"}
+
+    def run(*args, stdin=None):
+        return subprocess.run(
+            args,
+            cwd=tmp_path,
+            env=env,
+            timeout=45,
+            capture_output=True,
+            text=True,
+            input=stdin,
+            check=True,
+        ).stdout
+
+    lock = json.loads((ROOT / "desktop/macos-tools.lock.json").read_text())
+    assert run(tools / "node", "--version").strip() == "v" + lock["node"]["version"]
+    assert run(tools / "node", "--permission", "-", stdin="console.log(6 * 7)").strip() == "42"
+    for name in ("ffmpeg", "lame"):
+        source = tools / "licenses/sources" / lock[name]["url"].rsplit("/", 1)[1]
+        assert hashlib.sha256(source.read_bytes()).hexdigest() == lock[name]["sha256"]
+    media = tmp_path / "source"
+    media.mkdir()
+    with wave.open(str(media / "beat.wav"), "wb") as audio:
+        audio.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+        audio.writeframes(b"\x00\x10\x00\xf0" * 8000)
+    Image.new("RGB", (128, 72), "#106050").save(media / "cover.webp")
+    handler = partial(SimpleHTTPRequestHandler, directory=str(media))
+    with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
+        url = f"http://127.0.0.1:{server.server_port}"
+        info = {
+            "id": "test",
+            "title": "Test",
+            "extractor": "generic",
+            "extractor_key": "Generic",
+            "url": url + "/beat.wav",
+            "ext": "wav",
+            "thumbnail": url + "/cover.webp",
+        }
+        (tmp_path / "test.info.json").write_text(json.dumps(info))
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            run(
+                engine,
+                "-m",
+                "yt_dlp",
+                "--ignore-config",
+                "--no-plugin-dirs",
+                "--no-js-runtimes",
+                "--js-runtimes",
+                "node",
+                "--load-info-json",
+                "test.info.json",
+                "--no-simulate",
+                "-f",
+                "bestaudio/best",
+                "-x",
+                "--audio-format",
+                "mp3",
+                "--audio-quality",
+                "192K",
+                "--write-thumbnail",
+                "--convert-thumbnails",
+                "jpg",
+                "-o",
+                "été.%(ext)s",
+            )
+        finally:
+            server.shutdown()
+            thread.join(timeout=5)
+    probe = run(
+        tools / "ffprobe",
+        "-v",
+        "error",
+        "-show_entries",
+        "stream=codec_name:format=duration",
+        "-of",
+        "json",
+        "été.mp3",
+    )
+    result = json.loads(probe)
+    assert result["streams"][0]["codec_name"] == "mp3"
+    assert 0.9 < float(result["format"]["duration"]) < 1.2
+    with Image.open(tmp_path / "été.jpg") as cover:
+        assert cover.format == "JPEG" and cover.size == (128, 72)
+        cover.verify()
 
 
 def minimal_path():

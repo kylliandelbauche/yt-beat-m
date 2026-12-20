@@ -2,7 +2,7 @@
 
 Beat m rassemble tes prods dans une bibliothèque locale pour les retrouver, les écouter et accéder rapidement aux MP3. Retrouve tes beatmakers et associe tes propres morceaux aux prods utilisées.
 
-> **Projet en construction** — Version en développement, avec installation manuelle sur Mac.
+> **Mac Apple Silicon** — L’application locale inclut Python et tous les outils d’import. Le DMG n’est pas encore distribué publiquement.
 
 ![Bibliothèque Beat m — grandes pochettes et filtres](docs/screenshots/library.png)
 
