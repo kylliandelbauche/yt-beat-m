@@ -1096,7 +1096,8 @@ button[aria-pressed="true"] {
 }
 .detail-music {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* The key is wider: a second proposal may follow the first. */
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2.4fr);
   gap: 8px;
   height: 56px;
 }
@@ -1134,6 +1135,14 @@ button[aria-pressed="true"] {
 }
 .music-cell input::-webkit-inner-spin-button {
   appearance: none;
+}
+.key-cell .cell-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.key-cell small {
+  font: 400 11px/20px var(--font-body);
+  color: var(--muted);
 }
 .key-cell:disabled {
   opacity: 1;

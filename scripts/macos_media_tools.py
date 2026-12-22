@@ -99,6 +99,7 @@ def engine_notices(output):
     for package in (
         "fastapi",
         "mutagen",
+        "numpy",
         "pillow",
         "platformdirs",
         "portalocker",

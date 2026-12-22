@@ -195,7 +195,7 @@ Le lien d’import reste visible, et erreur/reprise remplacent la progression da
 
 L’import reconnaît Key, Clé/Cle, Tonalité/Tonalite et Gamme, les notes françaises ou anglaises avec un mode explicite, et les formes compactes dans un bloc musical comme `144bpm 🎵 / Abm 🎹`. Des indications contradictoires restent inconnues ; les mots courants, liens et adresses ne deviennent pas des notes. Les corrections et filtres utilisent la même normalisation.
 
-Le bouton Actualiser complète aussi les tonalités manquantes depuis le titre et la description source conservés, sans téléchargement ni renommage du MP3. Une valeur déjà connue ou corrigée manuellement, même volontairement vidée, est préservée. Si la description a été réécrite, le texte source original conservé sert à cette extraction. Aucune analyse de marketplace ou de l’audio n’est ajoutée.
+Le bouton Actualiser complète aussi les tonalités manquantes depuis le titre et la description source conservés, sans téléchargement ni renommage du MP3. Une valeur déjà connue ou corrigée manuellement, même volontairement vidée, est préservée. Si la description a été réécrite, le texte source original conservé sert à cette extraction. Aucune analyse de marketplace ou de l’audio n’est ajoutée par cette tranche ; #10 et #143 les ajoutent ensuite.
 
 ## Auteur du crédit et collaborations (#31)
 
@@ -276,3 +276,8 @@ Les nouveaux imports YouTube commencent 3 ms avant le premier son. L’audio d�
 ## Métadonnées des boutiques — #10
 
 BeatStars et les pages produit Jake B peuvent compléter les champs vides après import, sans retarder le MP3. Une action de fiche recherche aussi les prods existantes et conserve les résultats hors ligne. BPM/tonalité/crédit existants ou corrigés restent prioritaires ; conflits et tags se sélectionnent dans le brouillon, puis se valident avec Save. La publication boutique reste distincte de YouTube. Les liens d’achat explicitement étiquetés sont reconnus et les corrections préservées. Compatibilité limitée à ces deux adaptateurs publics, avec repli manuel ; voir [contrat et limites](design/10-marketplace-metadata.md).
+
+
+## BPM et tonalité estimés depuis l’audio — #143
+
+Quand ni le texte YouTube ni la boutique ne donnent le BPM ou la tonalité, le moteur les estime depuis le MP3 local après l’import. La fiche marque ces valeurs d’un `≈` jusqu’à leur correction. Priorité du BPM : correction manuelle, texte source, page de vente, estimation. La fiche montre une ou deux tonalités : les deux du beatmaker s’il se contredit, la plus probable selon l’audio en premier ; sinon la sienne, puis celle de l’audio si elle diffère ; sinon les deux plus probables de l’audio. Un son sans pulsation régulière reste sans valeur. Actualiser lit d’abord les pages de vente liées des prods existantes, puis analyse. L’analyse n’envoie rien sur le réseau et ne renomme rien. Voir [méthode, mesures et limites](design/143-analyse-audio.md).

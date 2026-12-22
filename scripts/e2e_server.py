@@ -4,19 +4,34 @@ import base64
 import json
 import os
 import tempfile
+import wave
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from uuid import UUID
 
+import numpy as np
 import uvicorn
 from yt_beat_m import imports
 from yt_beat_m.app import create_app
 from yt_beat_m.import_process import ProcessRunner
-from yt_beat_m.library import Library
+from yt_beat_m.library import Library, LibraryError
 
 ROOT = Path(__file__).resolve().parents[1]
 AUDIO = base64.b64decode((ROOT / "backend/tests/fixtures/long-tone.mp3.base64").read_text())
 COVER = base64.b64decode((ROOT / "backend/tests/fixtures/mint-cover.jpg.base64").read_text())
+
+
+def generated_beat(path):
+    """Decode result for one import: 140 BPM pulse over a held D minor chord."""
+    rate = 22050
+    time = np.arange(20 * rate) / rate
+    beat = 60 / 140
+    sound = np.sin(2 * np.pi * 55 * time) * np.exp(-(time % beat) * 25)
+    for frequency in (293.66, 349.23, 440):
+        sound += 0.3 * np.sin(2 * np.pi * frequency * time)
+    with wave.open(path, "wb") as audio:
+        audio.setparams((1, 2, rate, 0, "NONE", ""))
+        audio.writeframes((sound / np.abs(sound).max() * 32767).astype("<i2").tobytes())
 
 
 def simulated_download(self, args, on_line=None, *, timeout=600):
@@ -32,6 +47,15 @@ def simulated_download(self, args, on_line=None, *, timeout=600):
                     "channel_id": "UC-e2e-producer",
                     "upload_date": "20260101",
                     "description": "Purchase: https://jakebmusic.com/produit/prod-marche-de-test/",
+                }
+            )
+        if identity == "AUDIOGUESS1":
+            return json.dumps(
+                {
+                    "id": identity,
+                    "title": "Prod sans indication",
+                    "duration": 30,
+                    "channel": "Chaîne de recette",
                 }
             )
         if identity.startswith("SELFCREDIT"):
@@ -69,6 +93,11 @@ def simulated_download(self, args, on_line=None, *, timeout=600):
                 else "140 BPM",
             }
         )
+    if args[0] == "ffmpeg":
+        if "Prod-sans-indication" not in args[args.index("-i") + 1]:
+            raise LibraryError("Analyse audio indisponible dans la recette isolée.")
+        generated_beat(args[-1])
+        return ""
     if args[0] == "ffprobe":
         return '{"format":{"duration":"30.04"}}'
     template = args[args.index("-o") + 1]
@@ -84,7 +113,6 @@ def main():
     # These replacements exist only in this isolated test process, never in the application.
     import yt_beat_m.profile_photos as portraits
     from yt_beat_m.directory_picker import DirectoryPicker
-    from yt_beat_m.library import LibraryError
 
     def no_portrait(*args):
         raise LibraryError("Portrait indisponible dans la recette isolée.")

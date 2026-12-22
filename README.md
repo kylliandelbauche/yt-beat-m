@@ -9,6 +9,7 @@ Beat m rassemble tes prods dans une bibliothèque locale pour les retrouver, les
 ## Fonctionnalités
 
 - Importer une prod YouTube en MP3 avec sa pochette et les informations disponibles.
+- Estimer le BPM et la tonalité depuis l’audio quand la source ne les donne pas.
 - Retrouver tes prods par titre, BPM, tonalité, tags, beatmaker ou favoris.
 - Écouter avec un lecteur persistant et retrouver le fichier dans Finder.
 - Gérer les profils beatmakers, leurs portraits et leurs liens.

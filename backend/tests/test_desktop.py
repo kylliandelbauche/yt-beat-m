@@ -10,6 +10,7 @@ import socket
 import subprocess
 import sys
 import threading
+import time
 import wave
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -35,8 +36,14 @@ def test_owned_port_origin_audio_persistence_and_pipe_shutdown(tmp_path, frozen)
     media.write_bytes(audio)
     with library.catalog() as c:
         c.execute(
-            "INSERT INTO beats(id,title,audio_path,added_at) VALUES(?,?,?,?)",
-            (identity, "Desktop test", "audio/test.mp3", "2026-01-01T00:00:00Z"),
+            "INSERT INTO beats(id,title,audio_path,added_at,field_provenance) VALUES(?,?,?,?,?)",
+            (
+                identity,
+                "Desktop test",
+                "audio/test.mp3",
+                "2026-01-01T00:00:00Z",
+                json.dumps({"audio_analysis": {"state": "queued"}}),
+            ),
         )
     preferences = tmp_path / "preferences.json"
     preferences.write_text(
@@ -107,6 +114,15 @@ def test_owned_port_origin_audio_persistence_and_pipe_shutdown(tmp_path, frozen)
                 if frozen and sys.platform == "darwin":
                     status, payload, _ = request(port, "GET", "/api/diagnostics")
                     assert status == 200 and json.loads(payload)["ready"], payload
+                    # The shipped FFmpeg decodes and the frozen engine analyses. A held
+                    # tone has no pulse, so the analysis finishes without inventing values.
+                    for _ in range(60):
+                        beat = json.loads(request(port, "GET", f"/api/beats/{identity}")[1])
+                        analysis = beat["metadata_provenance"]["audio_analysis"]
+                        if analysis["state"] != "queued":
+                            break
+                        time.sleep(0.25)
+                    assert analysis["state"] == "done" and beat["bpm"] is None, analysis
                 assert request(port, "GET", "/api/session", headers={"Host": "evil.test"})[0] == 400
                 assert (
                     request(port, "GET", "/api/session", headers={"Origin": "https://evil.test"})[0]

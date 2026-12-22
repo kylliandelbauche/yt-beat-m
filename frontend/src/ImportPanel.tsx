@@ -53,6 +53,7 @@ export function ImportPanel({
   const completed = useRef(new Set<string>());
   const initialized = useRef(false);
   const enrichments = useRef(new Map<string, string>());
+  const analysisRevision = useRef<string | null>(null);
   const watched = useRef(new Set<string>());
   const [focusedJob, setFocusedJob] = useState<string | null>(null);
   const [shownJobs, setShownJobs] = useState(new Set<string>());
@@ -73,6 +74,7 @@ export function ImportPanel({
             state: string;
             updated_at: string;
           }[];
+          audio_analysis?: { pending: number; revision: string | null };
         }>("/api/imports", {
           signal: controller.signal,
         });
@@ -114,6 +116,11 @@ export function ImportPanel({
             await onImported();
             refreshed = true;
           }
+        }
+        const revision = result.audio_analysis?.revision ?? null;
+        if (revision !== analysisRevision.current) {
+          analysisRevision.current = revision;
+          if (initialized.current && !refreshed) await onImported();
         }
         initialized.current = true;
         timer = setTimeout(

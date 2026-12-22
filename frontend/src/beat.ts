@@ -70,6 +70,44 @@ export function musicalKeyLabel(value: string | null | undefined) {
   return `${match[1].toUpperCase()}${match[2].toLowerCase()} ${["minor", "min", "m"].includes(match[3].toLowerCase()) ? "minor" : "major"}`;
 }
 
+export function isAnalysisQueued(beat: BeatDetails) {
+  const analysis = beat.metadata_provenance.audio_analysis as
+    { state?: string } | undefined;
+  return analysis?.state === "queued";
+}
+
+/** Explains a value measured from the MP3; undefined once another source or the user sets it. */
+export function bpmEstimateNote(beat: BeatDetails) {
+  return beat.metadata_provenance.bpm === "audio_analysis"
+    ? "BPM estimé depuis l’audio. Vérifie s’il faut le doubler ou le diviser par deux."
+    : undefined;
+}
+
+const keySources: Record<string, string> = {
+  explicit_text: "texte YouTube",
+  marketplace: "page de vente",
+};
+
+/** One or two keys: `estimated` concerns the first one, `note` explains where both come from. */
+export function keyProposals(beat: BeatDetails) {
+  const sources = beat.metadata_provenance;
+  const first = sources.musical_key as string | undefined;
+  const other = sources.second_key as
+    { value: string; source: string } | undefined;
+  if (!beat.musical_key || first === "manual")
+    return { estimated: false, second: null, note: undefined };
+  const second = other ? musicalKeyLabel(other.value) : null;
+  const estimated = first === "audio_analysis";
+  let note: string | undefined;
+  if (estimated)
+    note = `Tonalité estimée depuis l’audio, à vérifier à l’oreille.${second ? ` Deuxième plus probable : ${second}.` : ""}`;
+  else if (other?.source === "audio_analysis")
+    note = `Tonalité publiée par le beatmaker. L’analyse audio propose plutôt ${second}.`;
+  else if (other)
+    note = `Le beatmaker publie deux tonalités : ${musicalKeyLabel(beat.musical_key)} (${keySources[first || ""] || "source"}) et ${second} (${keySources[other.source]}).`;
+  return { estimated, second, note };
+}
+
 export function beatmakerSourceLabel(source: Beat["beatmaker_source"]) {
   if (source === "marketplace")
     return "Crédit provenant de la page de vente correspondante.";
