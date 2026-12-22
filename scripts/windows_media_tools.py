@@ -111,14 +111,14 @@ def build(lock, cache, work, output):
             "--enable-network",
             "--enable-schannel",
             "--enable-libmp3lame",
-            "--enable-encoder=libmp3lame",
+            "--enable-encoder=libmp3lame,pcm_s16le",
             "--enable-decoder=aac,aac_fixed,mp3,mp3float,opus,vorbis,flac,pcm_s16le,pcm_s24le,"
             "pcm_s32le,pcm_f32le,pcm_s16be",
             "--enable-parser=aac,aac_latm,mpegaudio,opus,vorbis,flac",
             "--enable-demuxer=mov,matroska,aac,mp3,ogg,flac,wav,hls,mpegts,concat",
             "--enable-muxer=mp3,mp4,ipod,matroska,ogg,wav",
             "--enable-protocol=file,pipe,http,https,tcp,tls,crypto,data",
-            "--enable-filter=aresample,anull,atrim,asetpts,aformat",
+            "--enable-filter=aresample,anull,atrim,asetpts,afade,aformat",
         ],
         ffmpeg,
     )

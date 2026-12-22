@@ -23,12 +23,14 @@ class LibraryManager:
             return
         try:
             selected = json.loads(self.preferences.read_text(encoding="utf-8"))
+            if isinstance(selected, dict) and "library_root" not in selected:
+                return  # Only a setting was saved; no library was ever chosen.
             self.library = Library.open(selected["library_root"])
             if self.library.manifest["id"] != selected["library_id"]:
                 self.library.close()
                 self.library = None
                 raise LibraryError("Le dossier mémorisé contient une autre bibliothèque.")
-            self.worker = ImportWorker(self.library)
+            self.worker = ImportWorker(self.library, trims_silence=self.trims_silence)
             self.worker.start()
         except (OSError, ValueError, KeyError, TypeError, LibraryError):
             if self.library:
@@ -38,6 +40,31 @@ class LibraryManager:
                 "La bibliothèque mémorisée est indisponible. Rebrancher le disque puis l’ouvrir."
             )
 
+    def _read_preferences(self) -> dict:
+        try:
+            saved = json.loads(self.preferences.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return saved if isinstance(saved, dict) else {}
+
+    def _save_preferences(self, **changes) -> None:
+        self.preferences.parent.mkdir(parents=True, exist_ok=True)
+        temporary = self.preferences.with_name(f"preferences-{uuid4()}.tmp")
+        try:
+            temporary.write_text(
+                json.dumps({**self._read_preferences(), **changes}), encoding="utf-8"
+            )
+            temporary.replace(self.preferences)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+    def trims_silence(self) -> bool:
+        return self._read_preferences().get("trim_leading_silence") is not False
+
+    def set_trims_silence(self, value: bool) -> None:
+        with self._mutex:
+            self._save_preferences(trim_leading_silence=value)
+
     def select(self, value: str, *, create: bool = False, name: str = "Ma bibliothèque") -> dict:
         with self._mutex:
             root = absolute_root(value)
@@ -46,25 +73,16 @@ class LibraryManager:
                     raise LibraryError("Cette bibliothèque existe déjà ; utiliser Ouvrir.")
                 if self.worker and self.worker.stopping.is_set():
                     self.worker.stop()
-                    self.worker = ImportWorker(self.library)
+                    self.worker = ImportWorker(self.library, trims_silence=self.trims_silence)
                     self.worker.start()
                 return self.library.summary()
             candidate = Library.create(root, name) if create else Library.open(root)
             try:
                 summary = candidate.summary()
-                candidate_worker = ImportWorker(candidate)
+                candidate_worker = ImportWorker(candidate, trims_silence=self.trims_silence)
                 if self.worker:
                     self.worker.stop()
-                self.preferences.parent.mkdir(parents=True, exist_ok=True)
-                temporary = self.preferences.with_name(f"preferences-{uuid4()}.tmp")
-                try:
-                    temporary.write_text(
-                        json.dumps({"library_root": str(root), "library_id": summary["id"]}),
-                        encoding="utf-8",
-                    )
-                    temporary.replace(self.preferences)
-                finally:
-                    temporary.unlink(missing_ok=True)
+                self._save_preferences(library_root=str(root), library_id=summary["id"])
             except Exception:
                 candidate.close()
                 raise

@@ -337,6 +337,11 @@ Le schéma10 ajoute song_artwork (clé de son et BLOB PNG ≤2 Mio), avec sauveg
 GET songs expose cover_source, beat_artwork_url et artwork_url effectif ; un EXISTS évite de charger les BLOB dans les listes. GET /api/songs/{UUID}/artwork ne lit aucun chemin et sert seulement le BLOB, MIME PNG/nosniff/no-store. La pochette de prod reste indépendante. Le brouillon frontend porte l’image en mémoire ; Save actualise cartes/fiche/lecteur par le flux existant sans toucher à la source audio. Sélecteur et menu respectent blocage de navigation et restitution du focus après réactivation du bouton. Voir [contrat, bornes et vérifications](design/100-song-cover.md).
 
 
+## Coupe du blanc avant publication (#145)
+
+Quand l’option est active, yt-dlp conserve aussi la source (`--keep-video`) dans le staging. `leading_silence.trim` décode ses 10 premières secondes en WAV 16 bits, cherche le premier échantillon au-dessus de −70 dBFS et réencode la source depuis ce point moins 3 ms, avec un fondu d’entrée sur cette marge. Le MP3 complet de yt-dlp, déjà vérifié, est publié si rien n’est à couper, si la conversion échoue ou si la durée obtenue s’écarte de plus de 0,2 s de la durée attendue. La durée enregistrée est celle du fichier publié. L’option `trim_leading_silence` vit dans `preferences.json`, lue au début de chaque téléchargement ; GET et PUT `/api/import-settings`. Le FFmpeg embarqué ajoute l’encodeur `pcm_s16le` et le filtre `afade`.
+
+
 ## Métadonnées marchandes hors du chemin critique (#10)
 
 Migration11 : marketplace_enrichments, résultat filtré/cache par prod et empreinte de sources. Un worker dédié démarre après la publication audio ; enrichissement existant via POST /api/beats/{UUID}/enrichment et lecture du cache via GET. GET imports ajoute des états/révisions d’enrichissement des imports récents pour rafraîchir les cartes sans rouvrir leurs fiches. La fiche protège les brouillons contre une arrivée tardive.

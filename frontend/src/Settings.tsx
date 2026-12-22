@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
+import { SilenceSetting } from "./SilenceSetting";
 import { TagsSettings } from "./TagsSettings";
 import { api } from "./api";
 import { Icon, Modal } from "./Modal";
@@ -120,6 +121,7 @@ export function Settings({
             Tes fichiers et ton catalogue restent sur ton disque.
           </p>
           {library}
+          <SilenceSetting />
         </div>
         <div hidden={shell.settings !== "tags"}>
           <TagsSettings onBusy={setTagsBusy} />
