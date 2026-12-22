@@ -78,7 +78,7 @@ def compile_audio(work, lame, ffmpeg):
         "--enable-securetransport",
         "--enable-zlib",
         "--enable-libmp3lame",
-        "--enable-encoder=libmp3lame,mjpeg",
+        "--enable-encoder=libmp3lame,mjpeg,pcm_s16le",
         "--enable-decoder=aac,aac_fixed,mp3,mp3float,opus,vorbis,flac,pcm_s16le,pcm_s24le,"
         "pcm_s32le,pcm_f32le,pcm_s16be,webp,mjpeg,png,gif",
         "--enable-parser=aac,aac_latm,mpegaudio,opus,vorbis,flac,webp,mjpeg,png",
@@ -99,6 +99,7 @@ def engine_notices(output):
     for package in (
         "fastapi",
         "mutagen",
+        "numpy",
         "pillow",
         "platformdirs",
         "portalocker",

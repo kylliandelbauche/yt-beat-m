@@ -8,9 +8,12 @@ import {
 } from "react";
 import { api } from "./api";
 import {
+  bpmEstimateNote,
   beatmakerSourceLabel,
   duration,
   externalLink,
+  isAnalysisQueued,
+  keyProposals,
   musicalKeyLabel,
 } from "./beat";
 import type { Beat, BeatDetails } from "./beat";
@@ -216,7 +219,7 @@ export function BeatDetailsPanel({
     const timer = setTimeout(() => setNotice(""), 4000);
     return () => clearTimeout(timer);
   }, [notice]);
-  function marketResolved() {
+  function sourceResolved() {
     if (editingRef.current) {
       deferredMarketRefresh.current = true;
       return;
@@ -245,7 +248,7 @@ export function BeatDetailsPanel({
         if (controller.signal.aborted) return;
         if (["queued", "running"].includes(result.state))
           timer = setTimeout(() => void poll(), 750);
-        else marketResolved();
+        else sourceResolved();
       } catch {
         if (!controller.signal.aborted)
           timer = setTimeout(() => void poll(), 3000);
@@ -257,6 +260,31 @@ export function BeatDetailsPanel({
       clearTimeout(timer);
     };
   }, [identity, marketState]);
+  const analysisQueued = beat ? isAnalysisQueued(beat) : false;
+  useEffect(() => {
+    if (!analysisQueued) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout>;
+    async function poll() {
+      try {
+        const value = await api<BeatDetails>(`/api/beats/${identity}`, {
+          signal: controller.signal,
+        });
+        if (controller.signal.aborted) return;
+        if (isAnalysisQueued(value))
+          timer = setTimeout(() => void poll(), 1500);
+        else sourceResolved();
+      } catch {
+        if (!controller.signal.aborted)
+          timer = setTimeout(() => void poll(), 3000);
+      }
+    }
+    timer = setTimeout(() => void poll(), 1500);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [identity, analysisQueued]);
   const dirty = !!(
     editing &&
     beat &&
@@ -535,6 +563,8 @@ export function BeatDetailsPanel({
   }
   const source = externalLink(beat?.source_url || null);
   const saleLink = externalLink(beat?.links[0]?.url || null);
+  const bpmEstimate = beat && !dirty ? bpmEstimateNote(beat) : undefined;
+  const keys = beat && !dirty ? keyProposals(beat) : undefined;
   return (
     <aside
       className={`detail-sidebar${shell.right ? " expanded" : ""}`}
@@ -818,11 +848,16 @@ export function BeatDetailsPanel({
                     {duration(beat.duration_seconds)}
                   </span>
                 </div>
-                <label className="music-cell" htmlFor="detail-bpm">
-                  <span>BPM</span>
+                <label
+                  className="music-cell"
+                  htmlFor="detail-bpm"
+                  title={bpmEstimate}
+                >
+                  <span>{bpmEstimate ? "BPM ≈" : "BPM"}</span>
                   <input
                     id="detail-bpm"
                     aria-label="BPM"
+                    aria-description={bpmEstimate}
                     type="number"
                     step="any"
                     min="0.01"
@@ -839,13 +874,18 @@ export function BeatDetailsPanel({
                   id="detail-key"
                   className="music-cell key-cell"
                   aria-label={`Tonalité : ${draft.musical_key || "non renseignée"}`}
+                  aria-description={keys?.note}
+                  title={keys?.note}
                   aria-haspopup="dialog"
                   aria-expanded={!!keyAnchor}
                   disabled={!editing || busy}
                   onClick={(e) => setKeyAnchor(e.currentTarget)}
                 >
-                  <span>Tonalité</span>
-                  <span className="cell-value">{draft.musical_key || "—"}</span>
+                  <span>{keys?.estimated ? "Tonalité ≈" : "Tonalité"}</span>
+                  <span className="cell-value">
+                    {draft.musical_key || "—"}
+                    {keys?.second && <small> / {keys.second}</small>}
+                  </span>
                   <Icon name="chevron" />
                 </button>
               </div>
@@ -1013,7 +1053,7 @@ export function BeatDetailsPanel({
             beatmaker: draft.beatmaker || null,
             tags: draft.tags,
           }}
-          onResolved={marketResolved}
+          onResolved={sourceResolved}
           onClose={() => setMarketOpen(false)}
           onUse={(proposals) => {
             beginEdit();

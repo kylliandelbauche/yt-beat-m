@@ -61,6 +61,7 @@ def scan_local_audio(library: Library) -> dict:
             provenance = {
                 "title": "id3" if tag_text(audio, "TIT2") else "filename",
                 "duration": "mp3",
+                "audio_analysis": {"state": "queued"},
             }
             with library.catalog() as catalog:
                 catalog.execute(

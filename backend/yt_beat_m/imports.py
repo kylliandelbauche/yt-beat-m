@@ -36,6 +36,8 @@ class ImportWorker:
         self._photo_thread: threading.Thread | None = None
         self._thread: threading.Thread | None = None
         self._market_thread: threading.Thread | None = None
+        self.analysis_runner = ProcessRunner(self.stopping)
+        self._analysis_thread: threading.Thread | None = None
         self._recover()
         with library.catalog() as c:
             c.execute(
@@ -55,11 +57,22 @@ class ImportWorker:
             target=self._markets, daemon=True, name="beat-marketplace"
         )
         self._market_thread.start()
+        self._analysis_thread = threading.Thread(
+            target=self._analyses, daemon=True, name="beat-analysis"
+        )
+        self._analysis_thread.start()
 
     def stop(self):
         self.stopping.set()
         self.runner.cancel()
         self.photo_runner.cancel()
+        self.analysis_runner.cancel()
+        if self._analysis_thread:
+            self._analysis_thread.join(timeout=12)
+            if self._analysis_thread.is_alive():
+                raise LibraryError(
+                    "Une analyse audio se termine encore ; attends avant de fermer le disque."
+                )
         if self._market_thread:
             self._market_thread.join(timeout=12)
             if self._market_thread.is_alive():
@@ -157,6 +170,20 @@ class ImportWorker:
         while not self.stopping.wait(1):
             try:
                 enrich_next(self.library, self.stopping)
+            except (LibraryError, OSError):
+                if self.stopping.wait(1):
+                    return
+
+    def _analyses(self):
+        from yt_beat_m.audio_enrichment import analyse_next
+
+        while not self.stopping.wait(1):
+            try:
+                while analyse_next(self.library, self.analysis_runner):
+                    if self.stopping.is_set():
+                        return
+            except ImportInterrupted:
+                return
             except (LibraryError, OSError):
                 if self.stopping.wait(1):
                     return
@@ -435,6 +462,12 @@ class ImportWorker:
                 "beat_id=?, updated_at=? WHERE id=?",
                 (job_id, now(), job_id),
             )
+            from yt_beat_m.key_choice import settle_keys
+
+            settle_keys(catalog, job_id)
             from yt_beat_m.marketplace import queue
 
             queue(catalog, job_id, automatic=True)
+            from yt_beat_m.audio_enrichment import queue_missing
+
+            queue_missing(catalog, job_id)

@@ -56,26 +56,30 @@ def canonical_key(value: str | None) -> str | None:
     )
 
 
-def extract_key(title: str, description: str | None) -> str | None:
+def explicit_keys(title: str, description: str | None) -> list[str]:
     text = unicodedata.normalize("NFKC", f"{title}\n{description or ''}")
     # A slug, query parameter or email address is not a musical statement.
     text = re.sub(
         r"(?:https?://|www\.)\S+|(?<![\w.+-])[\w.+-]+@[\w.-]+\.\w+", " ", text, flags=re.I
     )
-    candidates = set()
+    candidates = {}  # Ordered, without duplicates.
     for match in LABELLED.finditer(text):
-        candidates.add(canonical_key(match["key"]))
+        candidates[canonical_key(match["key"])] = None
         position = match.end()
         while continuation := CONTINUATION.match(text, position):
-            candidates.add(canonical_key(continuation[1]))
+            candidates[canonical_key(continuation[1])] = None
             position = continuation.end()
     for pattern in (AFTER_BPM, BEFORE_BPM):
         for match in pattern.finditer(text):
-            candidates.add(canonical_key(match["key"]))
+            candidates[canonical_key(match["key"])] = None
             position = match.end()
             if pattern is AFTER_BPM:
                 while continuation := CONTINUATION.match(text, position):
-                    candidates.add(canonical_key(continuation[1]))
+                    candidates[canonical_key(continuation[1])] = None
                     position = continuation.end()
-    candidates.discard(None)
-    return next(iter(candidates)) if len(candidates) == 1 else None
+    return [key for key in candidates if key]
+
+
+def extract_key(title: str, description: str | None) -> str | None:
+    keys = explicit_keys(title, description)
+    return keys[0] if len(keys) == 1 else None
