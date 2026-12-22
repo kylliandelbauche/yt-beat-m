@@ -256,7 +256,7 @@ GET /api/beatmakers/{UUID} ajoute youtube_channels, liste dédupliquée de liens
 
 ## Interface Paper Officiel (#78)
 
-`ShellProvider` partage les états des volets, réglages, rubrique de fiche, favoris et thème. Le moteur et le modèle portable restent inchangés. Le catalogue ajoute seulement les tableaux styles/moods à la projection de liste, obtenus par requête groupée pour la page courante ; aucune migration ni réécriture de médias.
+`ShellProvider` partage les états des volets, réglages, rubrique de fiche et favoris. `ThemeProvider` porte le thème, enregistré par le moteur (#147). Le moteur et le modèle portable restent inchangés. Le catalogue ajoute seulement les tableaux styles/moods à la projection de liste, obtenus par requête groupée pour la page courante ; aucune migration ni réécriture de médias.
 
 La grille principale réserve les colonnes des volets. La fiche est une région non modale, avec nœuds de champs persistants, messages hors flux et garde de brouillon lors d’un changement de prod ou d’un repli. Les sélections d’identités/tags sont locales jusqu’à Save. Les profils et réglages restent des dialogues natifs avec verrouillage et restitution du focus. Changer de bibliothèque rend le focus à la recherche après le commit.
 

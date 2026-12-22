@@ -2,6 +2,10 @@
 
 Date de référence : 24 octobre 2026.
 
+## Thèmes personnalisables — #147 (22 décembre 2026)
+
+Seize thèmes nommés remplacent les quatre grands aperçus. Quatre couleurs se modifient séparément, en clair et en sombre. Le thème est conservé à la fermeture de l’application. Voir [thèmes](design/147-themes.md).
+
 ## Application Mac autonome — #138 (20 décembre 2026)
 
 Le DMG local contient `Beat m.app` pour Mac Apple Silicon. L’ouverture et les imports ne nécessitent aucune installation complémentaire ni configuration du terminal. Le choix de bibliothèque reste explicite au premier démarrage, avec reprise de la dernière bibliothèque desktop si elle est accessible. Les imports YouTube nécessitent Internet. La recherche et la lecture utilisent les fichiers locaux.

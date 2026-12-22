@@ -164,7 +164,12 @@ test.afterAll(async ({ request }) => {
     ).toBe(true);
   if (root) await rm(root, { recursive: true, force: true });
 });
-test.beforeEach(async ({ page }) => {
+test.beforeEach(async ({ page, request }) => {
+  // The engine keeps the theme from one test to the next.
+  await request.put("/api/appearance", {
+    headers,
+    data: { theme: "sobre", mode: "light", colors: {} },
+  });
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   await expect(page.locator(".beat-card")).toHaveCount(3);
@@ -643,7 +648,7 @@ test("REG01/04 : huit thèmes natifs, géométrie identique et préférences per
   const geometry = () =>
     boxes(
       page.locator(
-        ".navigation-sidebar, .catalog-heading, .catalog-filters, .beat-card, .local-player, .detail-sidebar, .settings-modal, .theme-options > button",
+        ".navigation-sidebar, .catalog-heading, .catalog-filters, .beat-card, .local-player, .detail-sidebar, .settings-modal, .theme-list > button",
       ),
     );
   const before = await geometry(),
@@ -656,7 +661,7 @@ test("REG01/04 : huit thèmes natifs, géométrie identique et préférences per
     );
     for (const palette of ["sobre", "lin", "sauge", "brume"]) {
       await modal
-        .getByRole("button", { name: `Palette ${palette}`, exact: true })
+        .getByRole("button", { name: `Thème ${palette[0].toUpperCase()}${palette.slice(1)}`, exact: true })
         .click();
       await expect(page.locator("html")).toHaveAttribute(
         "data-palette",
@@ -690,6 +695,12 @@ test("REG01/04 : huit thèmes natifs, géométrie identique et préférences per
     await page.screenshot({ path: info.outputPath(`reg-${mode}.png`) });
   }
   expect(colors.size).toBe(8);
+  await expect
+    .poll(
+      async () =>
+        (await (await page.request.get("/api/appearance")).json()).appearance,
+    )
+    .toMatchObject({ theme: "brume", mode: "dark" });
   await page.keyboard.press("Escape");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-palette", "brume");
@@ -789,7 +800,7 @@ test("lecture et position conservées pendant recherche, filtres, profils, thèm
   await page.getByRole("button", { name: "Beatmakers", exact: true }).click();
   const modal = await settings(page, "Thèmes");
   await modal
-    .getByRole("button", { name: "Palette sauge", exact: true })
+    .getByRole("button", { name: "Thème Sauge", exact: true })
     .click();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Prods", exact: true }).click();
@@ -1023,7 +1034,7 @@ for (const width of [1440, 390]) {
       .click();
     const modal = await settings(page, "Thèmes");
     await modal
-      .getByRole("button", { name: "Palette lin", exact: true })
+      .getByRole("button", { name: "Thème Lin", exact: true })
       .click();
     await page.keyboard.press("Escape");
     await expect(page.locator("audio")).toHaveJSProperty("paused", false);

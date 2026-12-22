@@ -4,9 +4,9 @@ import { LibraryPanel } from "./LibraryPanel";
 import { Icon } from "./Modal";
 import { ShellProvider, PaneIcon } from "./Shell";
 import { useEngineConnection } from "./useEngineConnection";
-import "./Themes.css";
 import "./Redesign.css";
 import "./Songs.css";
+import "./ThemeSettings.css";
 function Workspace() {
   const [view, setView] = useState<"prods" | "beatmakers" | "songs">("prods");
   const shell = useShell(),

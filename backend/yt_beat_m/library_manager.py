@@ -6,6 +6,9 @@ from contextlib import contextmanager
 from pathlib import Path
 from uuid import uuid4
 
+from pydantic import ValidationError
+
+from yt_beat_m.appearance import Appearance
 from yt_beat_m.imports import ImportWorker
 from yt_beat_m.library import Library, LibraryError, absolute_root
 
@@ -64,6 +67,18 @@ class LibraryManager:
     def set_trims_silence(self, value: bool) -> None:
         with self._mutex:
             self._save_preferences(trim_leading_silence=value)
+
+    def appearance(self) -> dict | None:
+        """The saved theme, or None when it was never chosen or is unreadable."""
+        try:
+            saved = Appearance.model_validate(self._read_preferences().get("appearance"))
+        except ValidationError:
+            return None
+        return saved.model_dump(exclude_none=True)
+
+    def set_appearance(self, value: Appearance) -> None:
+        with self._mutex:
+            self._save_preferences(appearance=value.model_dump(exclude_none=True))
 
     def select(self, value: str, *, create: bool = False, name: str = "Ma bibliothèque") -> dict:
         with self._mutex:

@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Context } from "./shellContext";
-import type { Palette, SettingsSection, TagChange } from "./shellContext";
+import type { SettingsSection, TagChange } from "./shellContext";
 export function ShellProvider({ children }: { children: ReactNode }) {
   const [tagChange, setTagChange] = useState<TagChange | null>(null);
   const [total, setTotal] = useState<number | null>(null);
@@ -12,38 +12,11 @@ export function ShellProvider({ children }: { children: ReactNode }) {
   const [favorites, setFavorites] = useState(false);
   const [navImport, setNavImport] = useState<HTMLElement | null>(null),
     [navTools, setNavTools] = useState<HTMLElement | null>(null);
-  const [palette, setPalette] = useState<Palette>(() => {
-    try {
-      const p = localStorage.getItem("beat-m-palette");
-      return ["sobre", "lin", "sauge", "brume"].includes(p || "")
-        ? (p as Palette)
-        : "sobre";
-    } catch {
-      return "sobre";
-    }
-  });
-  const [dark, setDark] = useState(() => {
-    try {
-      return localStorage.getItem("beat-m-mode") === "dark";
-    } catch {
-      return false;
-    }
-  });
   useLayoutEffect(() => {
     const root = document.documentElement;
-    root.dataset.palette = palette;
-    root.dataset.mode = dark ? "dark" : "light";
     root.style.setProperty("--nav-width", left ? "256px" : "64px");
     root.style.setProperty("--detail-width", right ? "384px" : "72px");
-  }, [palette, dark, left, right]);
-  useEffect(() => {
-    try {
-      localStorage.setItem("beat-m-palette", palette);
-      localStorage.setItem("beat-m-mode", dark ? "dark" : "light");
-    } catch {
-      /* Optional machine preference. */
-    }
-  }, [palette, dark]);
+  }, [left, right]);
   return (
     <Context
       value={{
@@ -59,10 +32,6 @@ export function ShellProvider({ children }: { children: ReactNode }) {
         setSettings,
         section,
         setSection,
-        palette,
-        setPalette,
-        dark,
-        setDark,
         favorites,
         setFavorites,
         navImport,
