@@ -38,10 +38,19 @@ test("BPM et tonalité estimés après l’import, signalés puis confirmés san
     // The second proposal is visible, and fits even with the longest names.
     const value = key.locator(".cell-value");
     await expect(value).toHaveText(/^D minor \/ [A-G][#b]? (minor|major)$/);
-    const overflow = await value.evaluate((cell) => {
+    const overflow = await value.evaluate(async (cell) => {
+      // The app's own font: a slow first load may leave a wider system font on this page.
+      for (const weight of ["400", "600"]) {
+        const url = `url(/fonts/inter-${weight}.ttf)`;
+        document.fonts.add(
+          await new FontFace("Measured", url, { weight }).load(),
+        );
+      }
       const longest = cell.cloneNode() as HTMLElement;
       longest.innerHTML = "G# minor<small> / D# minor</small>";
       cell.after(longest);
+      longest.style.fontFamily = "Measured";
+      longest.querySelector("small")!.style.fontFamily = "Measured";
       const range = document.createRange();
       range.selectNodeContents(longest);
       const extra =

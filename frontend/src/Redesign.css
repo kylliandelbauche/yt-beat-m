@@ -1136,6 +1136,10 @@ button[aria-pressed="true"] {
 .music-cell input::-webkit-inner-spin-button {
   appearance: none;
 }
+.key-cell .cell-value {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .key-cell small {
   font: 400 11px/20px var(--font-body);
   color: var(--muted);
