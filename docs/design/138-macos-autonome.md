@@ -17,7 +17,7 @@ python3 scripts/desktop.py build
 uv run --locked --group desktop python scripts/check_macos_package.py
 ```
 
-Les sorties sont dans `desktop/src-tauri/target/release/bundle/`, sous `macos/Beat m.app` et `dmg/Beat m_0.1.4_aarch64.dmg`. Les archives de construction sont mises en cache sous `.local/macos-tools/sources` et vérifiées à chaque construction.
+Les sorties sont dans `desktop/src-tauri/target/release/bundle/`, sous `macos/Beat m.app` et `dmg/Beat m_0.1.5_aarch64.dmg`. Les archives de construction sont mises en cache sous `.local/macos-tools/sources` et vérifiées à chaque construction.
 
 Le [verrou Mac](../../desktop/macos-tools.lock.json) fixe les sources et empreintes de FFmpeg 9.1, LAME 3.100 et du binaire officiel Node 24.24.0 arm64. La [recette](../../scripts/macos_media_tools.py) produit deux exécutables autonomes pour le son et les pochettes. Les [options de licence de FFmpeg](https://ffmpeg.org/legal.html) excluent les composants GPL et nonfree de cette compilation. Les archives audio originales, notices et instructions de reconstruction se trouvent dans `Contents/Resources/engine/tools/licenses`. Le moteur et ses sous-processus utilisent leurs propres outils sans changer la configuration du Mac.
 
