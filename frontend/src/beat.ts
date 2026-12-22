@@ -70,6 +70,24 @@ export function musicalKeyLabel(value: string | null | undefined) {
   return `${match[1].toUpperCase()}${match[2].toLowerCase()} ${["minor", "min", "m"].includes(match[3].toLowerCase()) ? "minor" : "major"}`;
 }
 
+export function isAnalysisQueued(beat: BeatDetails) {
+  const analysis = beat.metadata_provenance.audio_analysis as
+    { state?: string } | undefined;
+  return analysis?.state === "queued";
+}
+
+/** Explains a value measured from the MP3; undefined once another source or the user sets it. */
+export function audioEstimate(beat: BeatDetails, field: "bpm" | "musical_key") {
+  const sources = beat.metadata_provenance;
+  if (sources[field] !== "audio_analysis") return undefined;
+  if (field === "bpm")
+    return "BPM estimé depuis l’audio. Vérifie s’il faut le doubler ou le diviser par deux.";
+  const analysis = sources.audio_analysis as
+    { alternatives?: string[] } | undefined;
+  const others = (analysis?.alternatives || []).map(musicalKeyLabel);
+  return `Tonalité estimée depuis l’audio, à vérifier à l’oreille.${others.length ? ` Autres possibilités : ${others.join(", ")}.` : ""}`;
+}
+
 export function beatmakerSourceLabel(source: Beat["beatmaker_source"]) {
   if (source === "marketplace")
     return "Crédit provenant de la page de vente correspondante.";

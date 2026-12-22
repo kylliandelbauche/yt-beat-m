@@ -18,7 +18,8 @@ def refresh_missing_keys(library: Library) -> dict:
             if sources.get("musical_key") == "manual":
                 counts["preserved"] += 1
                 continue
-            if row["musical_key"] and row["musical_key"].strip():
+            estimated = sources.get("musical_key") == "audio_analysis"
+            if row["musical_key"] and row["musical_key"].strip() and not estimated:
                 continue
             originals = sources.get("original_metadata", {})
             title, description = row["title"], row["description"]
@@ -27,7 +28,7 @@ def refresh_missing_keys(library: Library) -> dict:
                 description = originals.get("description", {}).get("value", description)
             key = extract_key(title or "", description)
             if key is None:
-                counts["unresolved"] += 1
+                counts["unresolved"] += not estimated
                 continue
             sources["musical_key"] = "explicit_text"
             connection.execute(

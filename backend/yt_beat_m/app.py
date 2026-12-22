@@ -14,6 +14,8 @@ from fastapi.staticfiles import StaticFiles
 from platformdirs import user_config_path
 from pydantic import BaseModel, Field
 
+from yt_beat_m.audio_enrichment import queue_missing
+from yt_beat_m.audio_enrichment import status as analysis_status
 from yt_beat_m.beatmakers import (
     correct_beatmaker,
     forget_channel_alias,
@@ -376,7 +378,8 @@ def create_app(
                     if identities
                     else []
                 )
-            return {"jobs": jobs, "enrichments": enrichments}
+                analysis = analysis_status(c)
+            return {"jobs": jobs, "enrichments": enrichments, "audio_analysis": analysis}
 
     @app.post("/api/library/scan")
     def scan_library():
@@ -393,11 +396,14 @@ def create_app(
             from yt_beat_m.marketplace import refresh_links
 
             links = refresh_links(library)
+            with library.catalog() as c:
+                analyses = queue_missing(c)
             return {
                 **scan,
                 "beatmakers": producers,
                 "musical_keys": keys,
                 "purchase_links": links,
+                "audio_analyses": analyses,
                 "library": library.summary(),
             }
 

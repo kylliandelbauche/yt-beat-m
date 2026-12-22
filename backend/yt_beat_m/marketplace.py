@@ -221,6 +221,7 @@ def enrich_next(library, stopping):
             if (
                 len(options) != 1
                 or row[field] not in (None, "")
+                and sources.get(field) != "audio_analysis"
                 or sources.get(field) == "manual"
                 or field == "beatmaker"
                 and row["profile_assignment"] == "manual"
