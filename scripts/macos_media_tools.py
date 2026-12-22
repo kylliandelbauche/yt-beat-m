@@ -87,7 +87,7 @@ def compile_audio(work, lame, ffmpeg):
         "--enable-muxer=mp3,mp4,ipod,matroska,ogg,wav,image2",
         "--enable-bsf=mjpeg2jpeg,aac_adtstoasc",
         "--enable-protocol=file,pipe,http,https,tcp,tls,crypto,data",
-        "--enable-filter=aresample,anull,atrim,asetpts,aformat,format,scale,null",
+        "--enable-filter=aresample,anull,atrim,asetpts,afade,aformat,format,scale,null",
     )
     run(ffmpeg, "make", "-j3", "ffmpeg", "ffprobe")
 

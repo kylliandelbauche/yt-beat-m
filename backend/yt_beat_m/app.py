@@ -60,6 +60,10 @@ class YouTubeImport(BaseModel):
     url: str = Field(min_length=1, max_length=2048)
 
 
+class ImportSettings(BaseModel):
+    trim_leading_silence: bool
+
+
 class FavoriteUpdate(BaseModel):
     favorite: bool
 
@@ -342,6 +346,15 @@ def create_app(
     def close_library():
         manager.close()
         return manager.status()
+
+    @app.get("/api/import-settings")
+    def import_settings():
+        return {"trim_leading_silence": manager.trims_silence()}
+
+    @app.put("/api/import-settings")
+    def save_import_settings(payload: ImportSettings):
+        manager.set_trims_silence(payload.trim_leading_silence)
+        return import_settings()
 
     @app.post("/api/imports")
     def enqueue_import(payload: YouTubeImport):

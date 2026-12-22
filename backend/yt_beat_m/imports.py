@@ -7,6 +7,8 @@ import re
 import shutil
 import sys
 import threading
+import wave
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID, uuid4
@@ -15,6 +17,7 @@ from yt_beat_m.audio_filename import audio_filename
 from yt_beat_m.beatmakers import propose
 from yt_beat_m.import_process import ImportInterrupted, ProcessRunner
 from yt_beat_m.import_source import source_metadata, youtube_source
+from yt_beat_m.leading_silence import trim
 from yt_beat_m.library import Library, LibraryError
 
 
@@ -28,8 +31,11 @@ def digest(path: Path) -> str:
 
 
 class ImportWorker:
-    def __init__(self, library: Library, runner=None):
+    def __init__(
+        self, library: Library, runner=None, trims_silence: Callable[[], bool] = lambda: True
+    ):
         self.library = library
+        self.trims_silence = trims_silence
         self.stopping = threading.Event()
         self.runner = runner if runner is not None else ProcessRunner(self.stopping)
         self.photo_runner = ProcessRunner(self.stopping)
@@ -290,9 +296,11 @@ class ImportWorker:
                 if match:
                     self._update(job_id, stage="downloading", progress=min(100, float(match[1])))
 
+            trims_silence = self.trims_silence()
             self.runner.run(
                 [
                     *base,
+                    *(["--keep-video"] if trims_silence else []),
                     "--load-info-json",
                     str(info_path),
                     "--no-simulate",
@@ -326,26 +334,15 @@ class ImportWorker:
             audio = self.library.safe_path(f"staging/{job_id}/audio.mp3")
             if not audio.is_file():
                 raise LibraryError("Le téléchargement n’a pas produit de MP3 complet.")
-            probe = self.runner.run(
-                [
-                    "ffprobe",
-                    "-v",
-                    "error",
-                    "-show_entries",
-                    "format=duration",
-                    "-of",
-                    "json",
-                    str(audio),
-                ],
-                timeout=15,
-            )
-            duration = float(json.loads(probe)["format"]["duration"])
+            duration = self._duration(audio)
             if (
                 not math.isfinite(duration)
                 or duration <= 0
                 or duration < metadata["expected_duration"] * 0.98 - 1
             ):
                 raise LibraryError("Le MP3 reçu est vide ou incomplet. Réessayer l’import.")
+            if trims_silence:
+                audio, duration = self._without_leading_silence(job_id, audio, duration)
             if self.stopping.is_set():
                 raise ImportInterrupted
             thumbnail = self.library.safe_path(f"staging/{job_id}/audio.jpg")
@@ -355,7 +352,7 @@ class ImportWorker:
                     valid_cover = stream.read(3) == b"\xff\xd8\xff"
             outputs = [
                 {
-                    "source": "audio.mp3",
+                    "source": audio.name,
                     "sha256": digest(audio),
                 }
             ]
@@ -387,6 +384,45 @@ class ImportWorker:
             self._update(job_id, state="failed", stage="failed", error=message)
         finally:
             self._cleanup(job_id)
+
+    def _duration(self, audio: Path) -> float:
+        probe = self.runner.run(
+            [
+                "ffprobe",
+                "-v",
+                "error",
+                "-show_entries",
+                "format=duration",
+                "-of",
+                "json",
+                str(audio),
+            ],
+            timeout=15,
+        )
+        return float(json.loads(probe)["format"]["duration"])
+
+    def _without_leading_silence(self, job_id, audio: Path, duration: float):
+        """Best effort: any doubt or failure keeps the complete, already verified MP3."""
+        staging = self._staging(job_id)
+        sources = [
+            path
+            for path in staging.glob("audio.*")
+            if path.suffix in {".webm", ".m4a", ".mp4", ".opus", ".ogg", ".aac"}
+        ]
+        if len(sources) != 1:
+            return audio, duration
+        try:
+            result = trim(self.runner, sources[0], staging)
+            if result is None:
+                return audio, duration
+            trimmed, removed = result
+            remaining = self._duration(trimmed)
+        except (LibraryError, OSError, ValueError, KeyError, TypeError, EOFError, wave.Error):
+            return audio, duration
+        # Only the measured silence may be missing; anything else is a damaged encoding.
+        if not math.isclose(remaining, duration - removed, abs_tol=0.2):
+            return audio, duration
+        return trimmed, remaining
 
     def _publish(self, job, metadata, duration, outputs):
         job_id = job["id"]

@@ -288,6 +288,11 @@ def test_frozen_macos_media_and_cover(tmp_path):
     result = json.loads(probe)
     assert result["streams"][0]["codec_name"] == "mp3"
     assert 0.9 < float(result["format"]["duration"]) < 1.2
+    # Same components as the leading-silence cut of a real import.
+    run(tools / "ffmpeg", "-v", "error", "-i", media / "beat.wav", "-c:a", "pcm_s16le", "cut.wav")
+    fade = "atrim=start_sample=100,asetpts=PTS-STARTPTS,afade=t=in:ns=48"
+    run(tools / "ffmpeg", "-v", "error", "-i", "cut.wav", "-af", fade, "cut.mp3")
+    assert (tmp_path / "cut.mp3").stat().st_size
     with Image.open(tmp_path / "été.jpg") as cover:
         assert cover.format == "JPEG" and cover.size == (128, 72)
         cover.verify()
