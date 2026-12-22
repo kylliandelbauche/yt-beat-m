@@ -14,6 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from platformdirs import user_config_path
 from pydantic import BaseModel, Field
 
+from yt_beat_m.appearance import Appearance
 from yt_beat_m.audio_enrichment import queue_missing
 from yt_beat_m.audio_enrichment import status as analysis_status
 from yt_beat_m.beatmakers import (
@@ -355,6 +356,15 @@ def create_app(
     def save_import_settings(payload: ImportSettings):
         manager.set_trims_silence(payload.trim_leading_silence)
         return import_settings()
+
+    @app.get("/api/appearance")
+    def appearance():
+        return {"appearance": manager.appearance()}
+
+    @app.put("/api/appearance")
+    def save_appearance(payload: Appearance):
+        manager.set_appearance(payload)
+        return appearance()
 
     @app.post("/api/imports")
     def enqueue_import(payload: YouTubeImport):

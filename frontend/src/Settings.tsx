@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { SilenceSetting } from "./SilenceSetting";
 import { TagsSettings } from "./TagsSettings";
+import { ThemeSettings } from "./ThemeSettings";
 import { api } from "./api";
 import { Icon, Modal } from "./Modal";
 import type { ModalClose } from "./useModalLifecycle";
 import { useShell } from "./shellContext";
-import type { Palette } from "./shellContext";
 type Diagnostic = {
   ready: boolean;
   dependencies: {
@@ -127,52 +127,7 @@ export function Settings({
           <TagsSettings onBusy={setTagsBusy} />
         </div>
         <div hidden={shell.settings !== "themes"}>
-          <h3>Thèmes</h3>
-          <p className="settings-intro">
-            Choisis les couleurs de ton espace de travail.
-          </p>
-          <div
-            className="theme-mode"
-            role="group"
-            aria-label="Mode d’affichage"
-          >
-            <button
-              aria-pressed={!shell.dark}
-              onClick={() => shell.setDark(false)}
-            >
-              Clair
-            </button>
-            <button
-              aria-pressed={shell.dark}
-              onClick={() => shell.setDark(true)}
-            >
-              Sombre
-            </button>
-          </div>
-          <div className="theme-options">
-            {(["sobre", "lin", "sauge", "brume"] as Palette[]).map((p) => (
-              <button
-                key={p}
-                aria-label={`Palette ${p}`}
-                aria-pressed={shell.palette === p}
-                onClick={() => shell.setPalette(p)}
-              >
-                <span
-                  className={`theme-preview ${p} ${shell.dark ? "dark" : ""}`}
-                >
-                  <i />
-                  <b />
-                  <em />
-                  <em />
-                </span>
-                <strong>{p[0].toUpperCase() + p.slice(1)}</strong>
-                <Icon name={shell.palette === p ? "check" : "grid"} />
-              </button>
-            ))}
-          </div>
-          <p className="settings-note">
-            Le thème est conservé sur cet appareil.
-          </p>
+          {shell.settings === "themes" && <ThemeSettings />}
         </div>
       </section>
     </Modal>

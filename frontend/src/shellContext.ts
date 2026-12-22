@@ -1,5 +1,4 @@
 import { createContext, useContext } from "react";
-export type Palette = "sobre" | "lin" | "sauge" | "brume";
 export type SettingsSection = "diagnostic" | "library" | "themes" | "tags";
 export type TagChange = {
   old_label: string;
@@ -19,10 +18,6 @@ type Shell = {
   setSettings: (value: SettingsSection | null) => void;
   section: "info" | "description";
   setSection: (value: "info" | "description") => void;
-  palette: Palette;
-  setPalette: (value: Palette) => void;
-  dark: boolean;
-  setDark: (value: boolean) => void;
   favorites: boolean;
   setFavorites: (value: boolean) => void;
   navImport: HTMLElement | null;
