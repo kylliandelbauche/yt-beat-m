@@ -2,11 +2,25 @@
 
 ## Comportement
 
-Le titre, la description et la page de vente restent les premières sources. Lorsqu'un champ BPM ou tonalité est vide, le moteur analyse le MP3 local et propose une valeur, signalée par `≈` dans la fiche. L'infobulle de la tonalité donne deux autres possibilités.
+Le beatmaker est la première source : texte YouTube, puis page de vente liée dans la description. L'analyse du MP3 local passe après.
 
-Ordre de priorité : correction manuelle, texte source, page de vente, estimation audio. Une estimation cède sa place à toute autre source. Une valeur vidée à la main reste vide.
+**BPM** : correction manuelle, texte source, page de vente, estimation audio. L'estimation ne remplit qu'un champ vide, signalée par `≈`.
 
-L'analyse démarre après la publication de l'import et ne le retarde pas. Elle est locale. Le MP3 n'est ni modifié ni renommé : le nom du fichier garde uniquement les valeurs connues à l'import. Pour les prods déjà présentes, le bouton Actualiser demande l'analyse des champs vides.
+**Tonalité** : une ou deux propositions, la plus sûre en premier.
+
+| Le beatmaker publie | Première | Seconde |
+| --- | --- | --- |
+| Deux tonalités différentes | La mieux classée par l'audio | L'autre |
+| Une tonalité | La sienne | Celle de l'audio, si elle diffère |
+| Aucune | La plus probable selon l'audio, avec `≈` | La deuxième plus probable |
+
+A# minor et Bb minor comptent pour une seule tonalité. Sans analyse exploitable, le texte YouTube précède la page de vente. Une correction manuelle, même vide, n'a pas de seconde proposition. Les filtres portent sur la première.
+
+**Ordre des opérations** : l'analyse d'une prod attend la fin de la lecture de sa page de vente, réussie ou non. Actualiser lit aussi les pages des prods déjà présentes. Une page déjà lue ne l'est plus tant que ses liens ne changent pas ; une page en échec est relue à l'Actualiser suivant.
+
+**Titre de la page de vente** : il peut différer de celui de la vidéo. La page est acceptée si les mots distinctifs concordent, ou si elle contient le nom de la prod cité entre guillemets. Un nom d'un seul mot demande en plus le même beatmaker.
+
+L'analyse démarre après la publication de l'import et ne le retarde pas. Elle est locale. Le MP3 n'est ni modifié ni renommé : le nom du fichier garde uniquement les valeurs connues à l'import.
 
 ## Méthode
 
@@ -41,6 +55,10 @@ uv run python scripts/evaluate_audio_analysis.py CHEMIN_DE_LA_BIBLIOTHEQUE
 | Tonalité relative ou quinte voisine | 4 sur 16 |
 | Autre tonalité | 2 sur 16 |
 
+Ajouter de 25 ms à 2 s de silence au début ne change le BPM d'aucun des 23 fichiers : le silence décale les temps, pas leur écart. La tonalité change pour un seul fichier, à 500 ms, entre deux tonalités voisines.
+
+Pages de vente : 18 des 20 prods liées ont une page lisible. Le BPM du texte et celui de la page concordent 14 fois sur 14, la tonalité 6 fois sur 11.
+
 Le BPM manqué est 95 au lieu de 190, soit la moitié. L'autre écart est un fichier annoncé à 140 et mesuré à 138.
 
 Clartés mesurées : voix parlée 0,01, son tenu encodé en MP3 0,25, prods de 0,42 à 0,82. Le seuil de 0,3 vient de ces valeurs.
@@ -64,7 +82,8 @@ Clartés mesurées : voix parlée 0,01, son tenu encodé en MP3 0,25, prods de 0
 
 ## Exploitation
 
-- Demande enregistrée dans `field_provenance.audio_analysis` (`queued`, `done`, `failed`), sans migration. Un arrêt pendant l'analyse la laisse en attente et elle reprend au démarrage suivant.
+- Demande enregistrée dans `field_provenance.audio_analysis` (`queued`, `done`, `failed`, `skipped`), sans migration. Un arrêt pendant l'analyse la laisse en attente et elle reprend au démarrage suivant.
+- `key_choice.py` recalcule les deux tonalités après chaque source. La seconde est dans `field_provenance.second_key`, le classement audio dans `audio_analysis.ranking`.
 - `VERSION` dans `audio_enrichment.py` : l'augmenter après un changement de méthode pour qu'Actualiser relance les analyses.
 - Le FFmpeg embarqué reçoit l'encodeur `pcm_s16le`. Les anciens paquets ne l'ont pas : reconstruire l'application avec `python3 scripts/desktop.py build`.
 

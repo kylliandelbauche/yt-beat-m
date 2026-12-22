@@ -43,7 +43,7 @@ class Tempo:
 class Key:
     name: str
     correlation: float
-    alternatives: tuple[str, ...]
+    ranking: tuple[str, ...]  # Every key, the most likely first.
 
 
 def _spectra(samples, size, hop):
@@ -181,5 +181,5 @@ def estimate_key(samples: np.ndarray) -> Key | None:
     return Key(
         KEYS[order[0]],
         round(float(scores[order[0]]), 2),
-        tuple(KEYS[i] for i in order[1:3]),
+        tuple(KEYS[i] for i in order),
     )

@@ -77,15 +77,35 @@ export function isAnalysisQueued(beat: BeatDetails) {
 }
 
 /** Explains a value measured from the MP3; undefined once another source or the user sets it. */
-export function audioEstimate(beat: BeatDetails, field: "bpm" | "musical_key") {
+export function bpmEstimateNote(beat: BeatDetails) {
+  return beat.metadata_provenance.bpm === "audio_analysis"
+    ? "BPM estimé depuis l’audio. Vérifie s’il faut le doubler ou le diviser par deux."
+    : undefined;
+}
+
+const keySources: Record<string, string> = {
+  explicit_text: "texte YouTube",
+  marketplace: "page de vente",
+};
+
+/** One or two keys: `estimated` concerns the first one, `note` explains where both come from. */
+export function keyProposals(beat: BeatDetails) {
   const sources = beat.metadata_provenance;
-  if (sources[field] !== "audio_analysis") return undefined;
-  if (field === "bpm")
-    return "BPM estimé depuis l’audio. Vérifie s’il faut le doubler ou le diviser par deux.";
-  const analysis = sources.audio_analysis as
-    { alternatives?: string[] } | undefined;
-  const others = (analysis?.alternatives || []).map(musicalKeyLabel);
-  return `Tonalité estimée depuis l’audio, à vérifier à l’oreille.${others.length ? ` Autres possibilités : ${others.join(", ")}.` : ""}`;
+  const first = sources.musical_key as string | undefined;
+  const other = sources.second_key as
+    { value: string; source: string } | undefined;
+  if (!beat.musical_key || first === "manual")
+    return { estimated: false, second: null, note: undefined };
+  const second = other ? musicalKeyLabel(other.value) : null;
+  const estimated = first === "audio_analysis";
+  let note: string | undefined;
+  if (estimated)
+    note = `Tonalité estimée depuis l’audio, à vérifier à l’oreille.${second ? ` Deuxième plus probable : ${second}.` : ""}`;
+  else if (other?.source === "audio_analysis")
+    note = `Tonalité publiée par le beatmaker. L’analyse audio propose plutôt ${second}.`;
+  else if (other)
+    note = `Le beatmaker publie deux tonalités : ${musicalKeyLabel(beat.musical_key)} (${keySources[first || ""] || "source"}) et ${second} (${keySources[other.source]}).`;
+  return { estimated, second, note };
 }
 
 export function beatmakerSourceLabel(source: Beat["beatmaker_source"]) {

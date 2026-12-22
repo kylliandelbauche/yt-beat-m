@@ -17,7 +17,13 @@ from yt_beat_m.app import create_app
 from yt_beat_m.library import Library, LibraryError
 from yt_beat_m.marketplace import enrich_next, queue, view
 from yt_beat_m.marketplace_http import MarketplaceError, PublicHTTPS, fetch_product, product_url
-from yt_beat_m.marketplace_pages import matching_title, parse_beatstars, parse_jake, read_product
+from yt_beat_m.marketplace_pages import (
+    matching_title,
+    parse_beatstars,
+    parse_jake,
+    read_product,
+    same_maker,
+)
 from yt_beat_m.metadata import MetadataUpdate, correct_metadata
 from yt_beat_m.purchase_links import purchase_links
 
@@ -303,6 +309,17 @@ def test_narrow_adapters_identity_ambiguity_collaborators_and_source_dates(monke
     assert matching_title('[FREE] Melodic Type Beat "Synthetic moon"', "Synthetic moon")
     assert not matching_title("Synthetic moon", "Another product")
     assert not matching_title("Type beat", "Type beat")
+    # Titles vary between YouTube and the shop, while the beat stays the same.
+    source = '(FREE) Soul x Drill Type Beat 2026 - "Moon"'
+    assert matching_title("late moon ~ soul x drill type beat", "late moon ~ soul x drill beat")
+    assert matching_title('(FREE) Maker Type Beat "Synthetic moon"', '"SYNTHETIC MOON" Other Beat')
+    assert matching_title(source, "SOUL X DRILL TYPE BEAT - MOON", known_maker=True)
+    assert not matching_title(source, "SOUL X DRILL TYPE BEAT - MOON")
+    assert not matching_title(source, "SOUL X DRILL TYPE BEAT - SUN", known_maker=True)
+    assert not matching_title("Soul type beat", "Soul (Drill)", known_maker=True)
+    assert same_maker(["Maker isn't it?"], ["Maker"]) and same_maker(["chrume"], ["chrume!"])
+    assert not same_maker(["Maker"], ["Other"]) and not same_maker(["Leo"], ["Leonard"])
+    assert not same_maker(["Maker"], [])
     mock_read(monkeypatch)
     with pytest.raises(MarketplaceError):
         read_product(JAKE, "Another product")

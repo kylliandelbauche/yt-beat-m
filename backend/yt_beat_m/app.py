@@ -393,16 +393,19 @@ def create_app(
             scan = scan_local_audio(library)
             producers = refresh_beatmakers(library)
             keys = refresh_missing_keys(library)
+            from yt_beat_m.marketplace import queue_missing as queue_missing_pages
             from yt_beat_m.marketplace import refresh_links
 
             links = refresh_links(library)
             with library.catalog() as c:
+                pages = queue_missing_pages(c)
                 analyses = queue_missing(c)
             return {
                 **scan,
                 "beatmakers": producers,
                 "musical_keys": keys,
                 "purchase_links": links,
+                "marketplace_reads": pages,
                 "audio_analyses": analyses,
                 "library": library.summary(),
             }

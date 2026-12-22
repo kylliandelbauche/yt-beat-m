@@ -462,6 +462,9 @@ class ImportWorker:
                 "beat_id=?, updated_at=? WHERE id=?",
                 (job_id, now(), job_id),
             )
+            from yt_beat_m.key_choice import settle_keys
+
+            settle_keys(catalog, job_id)
             from yt_beat_m.marketplace import queue
 
             queue(catalog, job_id, automatic=True)

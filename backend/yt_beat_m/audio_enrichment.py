@@ -11,12 +11,12 @@ import numpy as np
 from yt_beat_m.audio_analysis import SAMPLE_RATE, estimate_key, estimate_tempo
 from yt_beat_m.beatmakers import provenance
 from yt_beat_m.import_process import ImportInterrupted
+from yt_beat_m.key_choice import protected, settle_keys
 from yt_beat_m.library import Library, LibraryError
 
 SOURCE = "audio_analysis"
 VERSION = 1  # Increase when the method changes, so Refresh can analyse again.
 MAX_SECONDS = 600
-FIELDS = ("bpm", "musical_key")
 STATE = "CASE WHEN json_valid(field_provenance) THEN json_extract(field_provenance,'$.{}') END"
 
 
@@ -46,6 +46,11 @@ def replaceable(row, sources, field) -> bool:
     return row[field] in (None, "") or sources.get(field) == SOURCE
 
 
+def useful(row, sources) -> bool:
+    """The key is always compared with the audio, unless its value is protected."""
+    return not protected(row, sources) or replaceable(row, sources, "bpm")
+
+
 def _save(connection, identity, sources):
     connection.execute(
         "UPDATE beats SET field_provenance=? WHERE id=?",
@@ -69,7 +74,7 @@ def queue_missing(connection, identity: str | None = None) -> int:
             previous.get("state") == "done" and previous.get("version") == VERSION
         ):
             continue
-        if any(replaceable(row, sources, field) for field in FIELDS):
+        if useful(row, sources):
             sources[SOURCE] = {"state": "queued"}
             _save(connection, row["id"], sources)
             queued += 1
@@ -101,7 +106,7 @@ def _analyse(library, runner, row) -> dict:
         "clarity": tempo.clarity if tempo else None,
         "musical_key": key.name if key else None,
         "correlation": key.correlation if key else None,
-        "alternatives": list(key.alternatives) if key else [],
+        "ranking": list(key.ranking) if key else [],
     }
 
 
@@ -109,10 +114,18 @@ def analyse_next(library: Library, runner) -> bool:
     with library.catalog() as connection:
         row = connection.execute(
             f"SELECT * FROM beats WHERE {STATE.format(SOURCE + '.state')}='queued' "
-            "ORDER BY added_at DESC,id LIMIT 1"
+            # The beatmaker's own page answers first; its reading is bounded in time.
+            "AND id NOT IN (SELECT beat_id FROM marketplace_enrichments "
+            "WHERE state IN ('queued','running')) ORDER BY added_at DESC,id LIMIT 1"
         ).fetchone()
-    if row is None:
-        return False
+        if row is None:
+            return False
+        sources = provenance(row)
+        if not useful(row, sources):
+            # The user answered meanwhile: there is nothing left to estimate.
+            sources[SOURCE] = {"state": "skipped", "updated_at": datetime.now(UTC).isoformat()}
+            _save(connection, row["id"], sources)
+            return True
     result = {"state": "failed", "version": VERSION}
     try:
         result = {**result, **_analyse(library, runner, row), "state": "done"}
@@ -127,12 +140,10 @@ def analyse_next(library: Library, runner) -> bool:
         if row is None:
             return True
         sources = provenance(row)
-        for field in FIELDS:
-            if result.get(field) is not None and replaceable(row, sources, field):
-                connection.execute(
-                    f"UPDATE beats SET {field}=? WHERE id=?", (result[field], row["id"])
-                )
-                sources[field] = SOURCE
+        if result.get("bpm") is not None and replaceable(row, sources, "bpm"):
+            connection.execute("UPDATE beats SET bpm=? WHERE id=?", (result["bpm"], row["id"]))
+            sources["bpm"] = SOURCE
         sources[SOURCE] = result
         _save(connection, row["id"], sources)
+        settle_keys(connection, row["id"])
     return True

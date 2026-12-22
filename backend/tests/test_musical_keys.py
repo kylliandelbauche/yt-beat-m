@@ -123,9 +123,15 @@ def test_backfill_is_idempotent_portable_and_keeps_manual_empty_values_and_origi
     )
     with library.catalog() as connection:
         before = {row["id"]: dict(row) for row in connection.execute("SELECT * FROM beats")}
-    assert refresh_missing_keys(library) == {"updated": 3, "preserved": 2, "unresolved": 1}
-    assert refresh_missing_keys(library) == {"updated": 0, "preserved": 2, "unresolved": 1}
-    assert filter_options(library)["keys"] == ["Ab minor", "D major", "E minor", "G minor"]
+    assert refresh_missing_keys(library) == {"updated": 4, "preserved": 2, "unresolved": 0}
+    assert refresh_missing_keys(library) == {"updated": 0, "preserved": 2, "unresolved": 0}
+    assert filter_options(library)["keys"] == [
+        "Ab minor",
+        "C minor",
+        "D major",
+        "E minor",
+        "G minor",
+    ]
     assert list_beats(library, 100, 0, filters=CatalogFilters(keys=["Mi mineur"]))["total"] == 2
     library.close()
     relocated = tmp_path / "disque" / "collection"
@@ -140,10 +146,13 @@ def test_backfill_is_idempotent_portable_and_keeps_manual_empty_values_and_origi
             for field in old:
                 if field not in {"musical_key", "field_provenance"}:
                     assert after[identity][field] == old[field]
-            if identity not in {detected, compact, corrected_description}:
+            if identity not in {detected, compact, ambiguous, corrected_description}:
                 assert after[identity] == old
         assert after[existing]["musical_key"] == "D major"
-        assert after[ambiguous]["musical_key"] is None
+        # Two published keys: both are proposed, in the order of the text.
+        assert after[ambiguous]["musical_key"] == "C minor"
+        second = json.loads(after[ambiguous]["field_provenance"])["second_key"]
+        assert second == {"value": "F minor", "source": "explicit_text"}
         sources = json.loads(after[corrected_description]["field_provenance"])
         assert sources["bpm"] == sources["description"] == "manual"
         assert sources["musical_key"] == "explicit_text"

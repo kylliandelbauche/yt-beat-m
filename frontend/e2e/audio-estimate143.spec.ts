@@ -34,7 +34,23 @@ test("BPM et tonalité estimés après l’import, signalés puis confirmés san
     const key = panel.getByRole("button", { name: /^Tonalité : D minor$/ });
     await expect(key).toBeVisible();
     await expect(panel.getByText("BPM ≈", { exact: true })).toBeVisible();
-    await expect(key).toHaveAttribute("title", /Autres possibilités : /);
+    await expect(key).toHaveAttribute("title", /Deuxième plus probable : /);
+    // The second proposal is visible, and fits even with the longest names.
+    const value = key.locator(".cell-value");
+    await expect(value).toHaveText(/^D minor \/ [A-G][#b]? (minor|major)$/);
+    const overflow = await value.evaluate((cell) => {
+      const longest = cell.cloneNode() as HTMLElement;
+      longest.innerHTML = "G# minor<small> / D# minor</small>";
+      cell.after(longest);
+      const range = document.createRange();
+      range.selectNodeContents(longest);
+      const extra =
+        range.getBoundingClientRect().right -
+        longest.getBoundingClientRect().right;
+      longest.remove();
+      return extra;
+    });
+    expect(overflow).toBeLessThanOrEqual(0);
     const boxes = () =>
       panel.locator(".music-cell").evaluateAll((cells) =>
         cells.map((cell) => {
@@ -65,6 +81,8 @@ test("BPM et tonalité estimés après l’import, signalés puis confirmés san
     );
     await expect(panel.getByText("BPM", { exact: true })).toBeVisible();
     await expect(panel.getByText("BPM ≈")).toHaveCount(0);
+    // Correcting the BPM leaves both key proposals in place.
+    await expect(value).toHaveText(/^D minor \/ /);
     expect(await boxes()).toEqual(before);
   } finally {
     await page.request.post("/api/library", {

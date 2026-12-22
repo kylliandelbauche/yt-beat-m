@@ -207,3 +207,54 @@ def test_no_pulse_leaves_both_values_unknown(library):
     analyse_next(library, Decoder(noise / np.abs(noise).max()))
     bpm, key, sources = read(library, identity)
     assert (bpm, key) == (None, None) and sources["audio_analysis"]["state"] == "done"
+
+
+def test_the_beatmakers_page_is_read_before_any_analysis(library, monkeypatch):
+    from yt_beat_m import marketplace
+
+    page = "Purchase: https://jakebmusic.com/produit/{}/"
+    found, silent, broken = (add(library, description=page.format(n)) for n in ("a", "b", "c"))
+    unlinked = add(library)
+    corrected = add(
+        library, {"bpm": "manual", "musical_key": "manual"}, description=page.format("d")
+    )
+    with library.catalog() as c:
+        for row in c.execute("SELECT * FROM beats").fetchall():
+            marketplace.discover_links(c, row)
+        assert marketplace.queue_missing(c) == 3
+        assert marketplace.queue_missing(c) == 0
+        assert queue_missing(c) == 4
+    decoder = Decoder()
+    # Only the beat without a page can be analysed now.
+    assert analyse_next(library, decoder) and not analyse_next(library, decoder)
+    assert read(library, unlinked)[0] == 140
+
+    def shop(url, title, **options):
+        if url.endswith("/c/"):
+            raise marketplace.MarketplaceError("Page indisponible")
+        known = url.endswith("/a/")
+        return {
+            **{"url": url, "data_url": url, "source": "Jake B", "fields": {}, "tags": []},
+            **{"beatmakers": [], "bpm": 150 if known else None},
+            "musical_key": "F minor" if known else None,
+        }
+
+    monkeypatch.setattr(marketplace, "read_product", shop)
+    while marketplace.enrich_next(library, threading.Event()):
+        pass
+    while analyse_next(library, decoder):
+        pass
+    assert decoder.calls == 4
+    bpm, key, sources = read(library, found)
+    assert (bpm, key) == (150, "F minor") and sources["musical_key"] == "marketplace"
+    assert sources["second_key"] == {"value": "D minor", "source": "audio_analysis"}
+    for identity in (silent, broken):
+        bpm, key, sources = read(library, identity)
+        assert (bpm, key) == (140, "D minor") and sources["bpm"] == "audio_analysis"
+        assert sources["second_key"]["source"] == "audio_analysis"
+        assert sources["second_key"]["value"] in set(KEYS) - {"D minor"}
+    assert read(library, corrected)[:2] == (None, None)
+    with library.catalog() as c:
+        c.execute("UPDATE marketplace_enrichments SET requested_at='2026-01-01T00:00:00+00:00'")
+        # A failed page is tried again; one that was read and says nothing is not.
+        assert marketplace.queue_missing(c) == 1

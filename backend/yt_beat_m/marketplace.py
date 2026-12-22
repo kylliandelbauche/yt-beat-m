@@ -5,7 +5,9 @@ import json
 import time
 from datetime import UTC, datetime
 
+from yt_beat_m.audio_enrichment import useful
 from yt_beat_m.beatmakers import provenance, source_text
+from yt_beat_m.key_choice import settle_keys
 from yt_beat_m.library import LibraryBusyError, LibraryError
 from yt_beat_m.marketplace_http import MarketplaceError, product_url
 from yt_beat_m.marketplace_pages import read_product
@@ -63,6 +65,27 @@ def refresh_links(library):
                 - before
             )
     return {"added": added}
+
+
+def queue_missing(c):
+    """Read the beatmaker's page for existing beats whose BPM or key it may complete."""
+    queued = 0
+    for row in c.execute("SELECT * FROM beats").fetchall():
+        sources = provenance(row)
+        if not useful(row, sources) or not candidates(c, row):
+            continue
+        current = c.execute(
+            "SELECT state,request_key FROM marketplace_enrichments WHERE beat_id=?", (row["id"],)
+        ).fetchone()
+        if current and (
+            current["state"] in {"queued", "running"}
+            # The page was read and does not say more; the sheet can still read it again.
+            or current["state"] == "ready"
+            and current["request_key"] == request_key(c, row)
+        ):
+            continue
+        queued += queue(c, row["id"], automatic=True)["state"] == "queued"
+    return queued
 
 
 def request_key(c, row):
@@ -166,6 +189,7 @@ def enrich_next(library, stopping):
         row = c.execute("SELECT * FROM beats WHERE id=?", (task["beat_id"],)).fetchone()
         links = candidates(c, row)
         title, _ = source_text(dict(row))
+        makers = [name for name in (row["channel"], row["beatmaker"]) if name]
         c.execute(
             "UPDATE marketplace_enrichments SET state='running',updated_at=? WHERE beat_id=?",
             (now(), row["id"]),
@@ -176,7 +200,7 @@ def enrich_next(library, stopping):
         if stopping.is_set():
             break
         try:
-            product = read_product(link, title, stopping=stopping, deadline=deadline)
+            product = read_product(link, title, makers=makers, stopping=stopping, deadline=deadline)
             if product["url"] not in {p["url"] for p in products}:
                 products.append(product)
         except MarketplaceError as exc:
@@ -216,7 +240,7 @@ def enrich_next(library, stopping):
             return True
         sources = provenance(row)
         references = sources.setdefault("marketplace_sources", {})
-        for field in ("bpm", "musical_key", "beatmaker"):
+        for field in ("bpm", "beatmaker"):
             options = [p for p in result["proposals"] if p["field"] == field]
             if (
                 len(options) != 1
@@ -232,7 +256,10 @@ def enrich_next(library, stopping):
             references[field] = proposal["sources"]
             c.execute(f"UPDATE beats SET {field}=? WHERE id=?", (proposal["value"], row["id"]))
             result["applied"].append(field)
-        if result["applied"]:
+        keys = [p for p in result["proposals"] if p["field"] == "musical_key"]
+        if keys:
+            references["musical_key"] = [s for p in keys for s in p["sources"]]
+        if result["applied"] or keys:
             c.execute(
                 "UPDATE beats SET field_provenance=? WHERE id=?",
                 (json.dumps(sources, ensure_ascii=False), row["id"]),
@@ -243,6 +270,8 @@ def enrich_next(library, stopping):
                 sync_profiles(
                     c, c.execute("SELECT * FROM beats WHERE id=?", (row["id"],)).fetchone()
                 )
+        if keys and settle_keys(c, row["id"], [p["value"] for p in keys]) == "marketplace":
+            result["applied"].append("musical_key")
         state = "ready" if products else "failed"
         c.execute(
             "UPDATE marketplace_enrichments SET "

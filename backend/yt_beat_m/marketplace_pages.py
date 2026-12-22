@@ -24,26 +24,49 @@ def label(value, limit=500):
     )
 
 
-def matching_title(source, product):
-    def words(value):
-        text = "".join(
-            c
-            for c in unicodedata.normalize("NFKD", value).casefold()
-            if not unicodedata.combining(c)
-        )
-        return re.findall(r"[a-z0-9]+", text)
+IGNORED_WORDS = {"free", "type", "beat", "beats", "instru", "instrumental", "rap", "prod"}
+QUOTED_NAME = re.compile(r'["“”«„]\s*([^"“”«»„]{1,120}?)\s*["“”»]')
 
-    a, b = words(source), words(product)
-    ignored = {"free", "type", "beat", "beats", "instru", "instrumental", "rap", "prod"}
-    return bool(
-        b
-        and any(w not in ignored for w in b)
-        and (
-            a == b
-            or len(" ".join(b)) >= 6
-            and (" " + " ".join(b) + " ") in (" " + " ".join(a) + " ")
-        )
+
+def words(value):
+    text = "".join(
+        c for c in unicodedata.normalize("NFKD", value).casefold() if not unicodedata.combining(c)
     )
+    return re.findall(r"[a-z0-9]+", text)
+
+
+def contains(outer, inner):
+    return f" {' '.join(inner)} " in f" {' '.join(outer)} "
+
+
+def same_maker(names, others):
+    """BeatStars and YouTube names often differ by a suffix: Elegance, Elegance isn't it?"""
+    a = {"".join(words(name)) for name in names} - {""}
+    b = {"".join(words(name)) for name in others} - {""}
+    return any(
+        x == y or min(len(x), len(y)) >= 5 and (x.startswith(y) or y.startswith(x))
+        for x in a
+        for y in b
+    )
+
+
+def matching_title(source, product, known_maker=False):
+    """The page is linked by the video itself; still refuse a link to another beat."""
+    a, b = words(source), words(product)
+    distinctive = [w for w in b if w not in IGNORED_WORDS]
+    if not distinctive:
+        return False
+    if a == b or len(" ".join(b)) >= 6 and contains(a, b):
+        return True
+    if len(distinctive) >= 2 and contains([w for w in a if w not in IGNORED_WORDS], distinctive):
+        return True
+    # The quoted part is the name of the beat; the rest lists styles and artists.
+    for match in QUOTED_NAME.finditer(source):
+        name = words(match[1])
+        if contains(b, name) and any(w not in IGNORED_WORDS for w in name):
+            if known_maker or len(name) >= 2 and len(" ".join(name)) >= 6:
+                return True
+    return False
 
 
 def bpm(value):
@@ -271,7 +294,7 @@ def parse_beatstars(identity, body):
     }
 
 
-def read_product(url, title, *, stopping=None, deadline=None):
+def read_product(url, title, *, makers=(), stopping=None, deadline=None):
     deadline = deadline or time.monotonic() + 20
     final, body = fetch_product(url, stopping=stopping, deadline=deadline)
     if urlsplit(final).hostname in {"jakebmusic.com", "www.jakebmusic.com"}:
@@ -286,7 +309,7 @@ def read_product(url, title, *, stopping=None, deadline=None):
         _, body = fetch_product(data_url, api=True, stopping=stopping, deadline=deadline)
         result = parse_beatstars(match[1], body)
         source = "BeatStars"
-    if not matching_title(title, result["title"]):
+    if not matching_title(title, result["title"], same_maker(makers, result["beatmakers"])):
         raise MarketplaceError("Le titre de la page de vente ne correspond pas à cette prod.")
     result["tags"] = [t for t in result["tags"] if t]
     statuses = result.setdefault("statuses", {})

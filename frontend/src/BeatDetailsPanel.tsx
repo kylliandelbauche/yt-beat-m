@@ -8,11 +8,12 @@ import {
 } from "react";
 import { api } from "./api";
 import {
-  audioEstimate,
+  bpmEstimateNote,
   beatmakerSourceLabel,
   duration,
   externalLink,
   isAnalysisQueued,
+  keyProposals,
   musicalKeyLabel,
 } from "./beat";
 import type { Beat, BeatDetails } from "./beat";
@@ -562,10 +563,8 @@ export function BeatDetailsPanel({
   }
   const source = externalLink(beat?.source_url || null);
   const saleLink = externalLink(beat?.links[0]?.url || null);
-  const bpmEstimate =
-    beat && !dirty ? audioEstimate(beat, "bpm") : undefined;
-  const keyEstimate =
-    beat && !dirty ? audioEstimate(beat, "musical_key") : undefined;
+  const bpmEstimate = beat && !dirty ? bpmEstimateNote(beat) : undefined;
+  const keys = beat && !dirty ? keyProposals(beat) : undefined;
   return (
     <aside
       className={`detail-sidebar${shell.right ? " expanded" : ""}`}
@@ -875,15 +874,18 @@ export function BeatDetailsPanel({
                   id="detail-key"
                   className="music-cell key-cell"
                   aria-label={`Tonalité : ${draft.musical_key || "non renseignée"}`}
-                  aria-description={keyEstimate}
-                  title={keyEstimate}
+                  aria-description={keys?.note}
+                  title={keys?.note}
                   aria-haspopup="dialog"
                   aria-expanded={!!keyAnchor}
                   disabled={!editing || busy}
                   onClick={(e) => setKeyAnchor(e.currentTarget)}
                 >
-                  <span>{keyEstimate ? "Tonalité ≈" : "Tonalité"}</span>
-                  <span className="cell-value">{draft.musical_key || "—"}</span>
+                  <span>{keys?.estimated ? "Tonalité ≈" : "Tonalité"}</span>
+                  <span className="cell-value">
+                    {draft.musical_key || "—"}
+                    {keys?.second && <small> / {keys.second}</small>}
+                  </span>
                   <Icon name="chevron" />
                 </button>
               </div>
