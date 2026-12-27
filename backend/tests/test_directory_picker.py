@@ -39,6 +39,8 @@ def test_native_commands_preserve_selected_paths_without_shell(monkeypatch, syst
         assert command[-1] == WINDOWS_SCRIPT
         assert kwargs["creationflags"] == 0x08000000
         assert "$dialog.Dispose()" in WINDOWS_SCRIPT
+        # The owner keeps the dialog in front of the desktop window.
+        assert "TopMost=$true" in WINDOWS_SCRIPT and "ShowDialog($owner)" in WINDOWS_SCRIPT
 
 
 @pytest.mark.parametrize("system,output", [("darwin", "\n"), ("win32", '{"path":null}\n')])
@@ -50,24 +52,34 @@ def test_cancellation_is_not_an_error(monkeypatch, system, output):
 
 
 @pytest.mark.parametrize(
-    "kind,marker",
-    [({}, "choose folder"), ({"audio": True}, "public.mp3"), ({"image": True}, "public.png")],
+    "system,kind,marker",
+    [
+        ("darwin", {}, "choose folder"),
+        ("darwin", {"audio": True}, "public.mp3"),
+        ("darwin", {"image": True}, "public.png"),
+        ("win32", {}, "FolderBrowserDialog"),
+        ("win32", {"audio": True}, "*.mp3"),
+        ("win32", {"image": True}, "*.png"),
+    ],
 )
-def test_desktop_shutdown_reaps_an_open_mac_picker(monkeypatch, kind, marker):
+def test_desktop_shutdown_reaps_an_open_picker(monkeypatch, system, kind, marker):
     launched = threading.Event()
     closing = threading.Event()
     children = []
     popen = subprocess.Popen
 
     def fake_dialog(command, **kwargs):
-        assert command[:2] == ["/usr/bin/osascript", "-e"] and marker in command[2]
+        program = "/usr/bin/osascript" if system == "darwin" else "powershell.exe"
+        assert command[0] == program and marker in command[-1]
+        hidden = kwargs.pop("creationflags", None)
+        assert hidden == (0x08000000 if system == "win32" else None)
         process = popen([sys.executable, "-c", "import time; time.sleep(10)"], **kwargs)
         children.append(process)
         launched.set()
         return process
 
     monkeypatch.setattr(subprocess, "Popen", fake_dialog)
-    picker = DirectoryPicker("darwin", closing=closing, **kind)
+    picker = DirectoryPicker(system, closing=closing, **kind)
     with ThreadPoolExecutor(max_workers=1) as pool:
         result = pool.submit(picker.choose)
         try:
@@ -80,23 +92,34 @@ def test_desktop_shutdown_reaps_an_open_mac_picker(monkeypatch, kind, marker):
     assert len(children) == 1
 
 
-def test_desktop_mac_picker_preserves_result_after_timeout_poll(monkeypatch):
+@pytest.mark.parametrize(
+    "system,output,path",
+    [
+        ("darwin", "/Été d'hiver/", "/Été d'hiver/"),
+        ("win32", '{"path":"D:\\\\Été d\'hiver"}', "D:\\Été d'hiver"),
+        ("win32", '{"path":null}', None),
+    ],
+)
+def test_desktop_picker_preserves_result_after_timeout_poll(monkeypatch, system, output, path):
     popen = subprocess.Popen
 
     def fake_dialog(command, **kwargs):
+        kwargs.pop("creationflags", None)
         return popen(
             [
                 sys.executable,
+                "-X",
+                "utf8",
                 "-c",
                 "import sys,time; time.sleep(.35); print(sys.argv[1])",
-                "/Été d'hiver/",
+                output,
             ],
             **kwargs,
         )
 
     monkeypatch.setattr(subprocess, "Popen", fake_dialog)
-    picker = DirectoryPicker("darwin", closing=threading.Event())
-    assert picker.choose() == "/Été d'hiver/"
+    picker = DirectoryPicker(system, closing=threading.Event())
+    assert picker.choose() == path
 
 
 @pytest.mark.parametrize("kind,extension", [("audio", "*.mp3"), ("image", "*.png")])

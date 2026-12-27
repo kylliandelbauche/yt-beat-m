@@ -114,6 +114,8 @@ def conversion(installed, root, env):
     assert all((tools / n).is_file() for n in ("node.exe", "ffmpeg.exe", "ffprobe.exe"))
     assert (tools / "licenses/sources/ffmpeg-9.1.tar.xz").is_file()
     assert (tools / "licenses/sources/lame-3.100.tar.gz").is_file()
+    for notice in ("Python", "mutagen-COPYING", "Beat-m-MIT", "react"):
+        assert (tools / f"licenses/{notice}.txt").is_file(), notice
     license_check = subprocess.run(
         [str(tools / "ffmpeg.exe"), "-L"],
         env=env,
@@ -253,7 +255,7 @@ def main():
                         break
                     time.sleep(0.2)
                 assert info and info.get("port") and info.get("window") and info.get("webview")
-                assert "Prototype" in info["title"] and "impossible" not in info["title"]
+                assert info["title"] == "Beat m"
                 port = info["port"]
                 assert request(port, "GET", "/api/health")[0] == 200
                 assert request(port, "GET", "/")[0] == 200

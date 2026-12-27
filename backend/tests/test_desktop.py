@@ -111,7 +111,7 @@ def test_owned_port_origin_audio_persistence_and_pipe_shutdown(tmp_path, frozen)
                 assert port != other.getsockname()[1]
                 assert request(port, "GET", "/api/health")[0] == 200
                 assert request(port, "GET", "/")[0] == 200
-                if frozen and sys.platform == "darwin":
+                if frozen:
                     status, payload, _ = request(port, "GET", "/api/diagnostics")
                     assert status == 200 and json.loads(payload)["ready"], payload
                     # The shipped FFmpeg decodes and the frozen engine analyses. A held
@@ -197,15 +197,16 @@ def test_frozen_downloader_dispatch():
     assert result.stdout.strip() == version("yt-dlp")
 
 
-@pytest.mark.skipif(sys.platform != "darwin", reason="Apple Silicon package only")
-def test_frozen_macos_media_and_cover(tmp_path):
+def test_frozen_media_and_cover(tmp_path):
     """Run the shipping tools against loopback media, without a developer PATH."""
     binary = os.environ.get("BEAT_M_TEST_ENGINE")
     if not binary:
-        pytest.skip("Set BEAT_M_TEST_ENGINE to verify the macOS media tools")
+        pytest.skip("Set BEAT_M_TEST_ENGINE to verify the packaged media tools")
     engine = Path(binary).resolve()
     tools = engine.parent / "tools"
     env = {"HOME": str(tmp_path), "PATH": minimal_path(), "LANG": "en_US.UTF-8"}
+    if os.name == "nt":
+        env = {**os.environ, "PATH": minimal_path()}
 
     def run(*args, stdin=None):
         return subprocess.run(
@@ -214,12 +215,14 @@ def test_frozen_macos_media_and_cover(tmp_path):
             env=env,
             timeout=45,
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
             input=stdin,
             check=True,
         ).stdout
 
-    lock = json.loads((ROOT / "desktop/macos-tools.lock.json").read_text())
+    system = "windows" if os.name == "nt" else "macos"
+    lock = json.loads((ROOT / f"desktop/{system}-tools.lock.json").read_text())
     assert run(tools / "node", "--version").strip() == "v" + lock["node"]["version"]
     assert run(tools / "node", "--permission", "-", stdin="console.log(6 * 7)").strip() == "42"
     for name in ("ffmpeg", "lame"):

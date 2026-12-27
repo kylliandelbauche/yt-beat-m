@@ -39,6 +39,8 @@ Le job standard Ubuntu compile FFmpeg/ffprobe avec MinGW et LAME, en LGPL sans m
 
 Avant le moteur et avant toute réentrée yt-dlp, le point d’entrée figé Windows place ce répertoire en tête du PATH de son seul processus. Les sous-processus héritent de ce choix ; ni registre Windows ni PATH de l’utilisateur ne sont modifiés. Diagnostic propose une réparation de l’application pour un composant manquant dans cette distribution. Aucun changement de schéma, API native Tauri ou permission supplémentaire. Mac et développement conservent leurs outils système.
 
+Depuis #151, ces outils convertissent aussi les pochettes WebP en JPEG, comme sur Mac. Le script de notices est commun aux deux paquets et les fenêtres de choix Windows se ferment avec le canal privé du moteur. Voir [la mise à niveau 0.1.5](design/151-windows-0.1.5.md).
+
 ## Application Mac autonome — #138
 
 Pour macOS arm64, Tauri conserve l’identifiant du prototype et les préférences du moteur desktop. Le paquet 0.1.5 contient React, les migrations, le moteur Python figé et ses outils privés. Le verrou Mac fige Node et les deux sources audio. Les empreintes SHA-256 sont vérifiées avant extraction. FFmpeg et ffprobe sont compilés avec LAME, le SDK système et la conversion des pochettes en JPEG. Les archives audio, la recette et les notices sont livrées avec les outils.

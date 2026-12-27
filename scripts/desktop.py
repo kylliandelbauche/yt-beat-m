@@ -84,14 +84,7 @@ def prepare():
             str(DESKTOP / "macos-tools.lock.json"),
             str(ROOT / ".local/macos-tools/sources"),
             str(destination / "tools"),
-            "--engine-notices",
         )
-        shutil.copyfile(ROOT / "LICENSE", destination / "tools/licenses/Beat-m-MIT.txt")
-        for package in ("react", "react-dom", "scheduler"):
-            shutil.copyfile(
-                ROOT / f"frontend/node_modules/{package}/LICENSE",
-                destination / f"tools/licenses/{package}.txt",
-            )
     elif os.name == "nt":
         tools = DESKTOP / "src-tauri/resources/windows-tools"
         manifest = json.loads((tools / "tools-manifest.json").read_text(encoding="utf-8"))
@@ -103,6 +96,16 @@ def prepare():
                 if hashlib.file_digest(stream, "sha256").hexdigest() != manifest["files"][name]:
                     raise RuntimeError("L’empreinte d’un outil Windows ne correspond pas.")
         shutil.copytree(tools, destination / "tools")
+    run(
+        "uv",
+        "run",
+        "--locked",
+        "--group",
+        "desktop",
+        "python",
+        "scripts/engine_notices.py",
+        str(destination / "tools/licenses"),
+    )
 
 
 def main():

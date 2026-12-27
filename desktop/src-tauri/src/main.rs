@@ -38,11 +38,7 @@ fn main() {
                     app.manage(Mutex::new(Some(engine)));
                     let allowed = origin.clone();
                     WebviewWindowBuilder::new(app, "main", WebviewUrl::External(origin))
-                        .title(if cfg!(target_os = "macos") {
-                            "Beat m"
-                        } else {
-                            "Beat m — Prototype"
-                        })
+                        .title("Beat m")
                         .inner_size(1440.0, 900.0)
                         .min_inner_size(760.0, 600.0)
                         .on_navigation(move |url| {
