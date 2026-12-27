@@ -306,3 +306,30 @@ def minimal_path():
         system = Path(os.environ["SystemRoot"])
         return os.pathsep.join((str(system / "System32"), str(system)))
     return "/usr/bin:/bin"
+
+
+def test_child_processes_ignore_the_private_pipe():
+    """A Python child must start while the engine is waiting on its own stdin."""
+    script = (
+        "import sys, threading, time\n"
+        "from yt_beat_m.import_process import ProcessRunner\n"
+        "threading.Thread(target=sys.stdin.buffer.read, daemon=True).start()\n"
+        "time.sleep(0.5)\n"
+        "child = [sys.executable, '-c', 'import sys; print(repr(sys.stdin.read()))']\n"
+        "print(ProcessRunner(threading.Event()).run(child, timeout=15).strip(), flush=True)\n"
+        "import os; os._exit(0)\n"
+    )
+    process = subprocess.Popen(
+        [sys.executable, "-c", script],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        encoding="utf-8",
+    )
+    try:
+        # The pipe stays open, as with the Rust parent.
+        assert process.wait(timeout=40) == 0, process.stderr.read()
+        assert process.stdout.read().strip() == "''"
+    finally:
+        process.kill()
+        process.communicate()

@@ -154,6 +154,7 @@ class DirectoryPicker:
                 else:
                     output = subprocess.run(
                         command,
+                        stdin=subprocess.DEVNULL,
                         capture_output=True,
                         text=True,
                         encoding="utf-8",

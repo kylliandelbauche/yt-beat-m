@@ -14,6 +14,8 @@
 }
 * {
   box-sizing: border-box;
+  /* Windows always shows scrollbars; keep them discreet. */
+  scrollbar-width: thin;
 }
 body {
   margin: 0;

@@ -31,6 +31,7 @@ class ProcessRunner:
                 if os.name == "nt":
                     subprocess.run(
                         ["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                        stdin=subprocess.DEVNULL,
                         capture_output=True,
                         timeout=5,
                         check=False,
@@ -63,6 +64,9 @@ class ProcessRunner:
             )
             self._process = process = subprocess.Popen(
                 args,
+                # Never share the engine's private pipe: on Windows, Python hangs at startup
+                # on a pipe that another process is already reading (bugs.python.org/issue34780).
+                stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 text=True,
