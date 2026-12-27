@@ -36,7 +36,7 @@ def test_frozen_mac_uses_only_its_tools_and_macos_utilities(monkeypatch, tmp_pat
     monkeypatch.setenv("NODE_PATH", "/usr/local/lib/node_modules")
     for _ in range(2):  # engine, then yt-dlp
         bundled_tools.configure_tools()
-        assert os.environ["PATH"] == f"{engine.resolve()}/tools:/usr/bin:/bin:/usr/sbin:/sbin"
+        assert os.environ["PATH"] == f"{engine.resolve() / 'tools'}:/usr/bin:/bin:/usr/sbin:/sbin"
         assert "NODE_OPTIONS" not in os.environ and "NODE_PATH" not in os.environ
     monkeypatch.setattr(diagnostics, "command_version", lambda *_: None)
     report = diagnostics.get_diagnostics()

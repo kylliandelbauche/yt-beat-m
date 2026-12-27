@@ -10,8 +10,8 @@
     "sha256": "ddfe36cab873794038ae2c1210557ad34857a4b6bdc515785d1da9e175b1da1e"
   },
   "node": {
-    "version": "24.22.3",
-    "url": "https://nodejs.org/dist/v24.22.3/node-v24.22.3-win-x64.zip",
-    "sha256": "e612af99f626ab415ea225af6bce5c971feb448cb5cae250bb1c3fa50c5f7d9f"
+    "version": "24.24.0",
+    "url": "https://nodejs.org/dist/v24.24.0/node-v24.24.0-win-x64.zip",
+    "sha256": "97cde0e6f2bfc44422cdb37ea507ca06f257b8bd70852ee532d44684e46561fc"
   }
 }

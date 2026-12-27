@@ -23,14 +23,17 @@ Add-Type -AssemblyName System.Windows.Forms
 $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
 $dialog.Description = 'Choisir le dossier de bibliothèque Beat m'
 $dialog.ShowNewFolderButton = $true
+# Without an owner, a dialog started by the background engine may open behind Beat m.
+$owner = New-Object System.Windows.Forms.Form -Property @{TopMost=$true; ShowInTaskbar=$false}
 try {
     $path = $null
-    if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
+    if ($dialog.ShowDialog($owner) -eq [System.Windows.Forms.DialogResult]::OK) {
         $path = $dialog.SelectedPath
     }
     ConvertTo-Json -InputObject @{path=$path} -Compress
 } finally {
     $dialog.Dispose()
+    $owner.Dispose()
 }
 """
 
@@ -50,7 +53,7 @@ WINDOWS_FILE_SCRIPT = (
 )
 
 
-def _mac_desktop_dialog(command: list[str], closing: threading.Event) -> str:
+def _desktop_dialog(command: list[str], closing: threading.Event, options: dict) -> str:
     """Reap just this picker when the desktop window or its parent pipe closes."""
     if closing.is_set():
         return ""
@@ -60,6 +63,7 @@ def _mac_desktop_dialog(command: list[str], closing: threading.Event) -> str:
         stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
         encoding="utf-8",
+        **options,
     ) as dialog:
         deadline = time.monotonic() + 300
         try:
@@ -137,27 +141,31 @@ class DirectoryPicker:
                 raise LibraryError(
                     "Sélecteur natif disponible sur Mac et Windows. Tu peux saisir le chemin."
                 )
+            options = (
+                {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)}
+                if self.system == "win32"
+                else {}
+            )
             try:
-                if self.system == "darwin" and self._closing is not None:
-                    output = _mac_desktop_dialog(command, self._closing)
-                    return output.removesuffix("\n") or None
-                result = subprocess.run(
-                    command,
-                    capture_output=True,
-                    text=True,
-                    encoding="utf-8",
-                    check=True,
-                    timeout=300,
-                    **(
-                        {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)}
-                        if self.system == "win32"
-                        else {}
-                    ),
-                )
+                if self._closing is not None:
+                    output = _desktop_dialog(command, self._closing, options)
+                    if self._closing.is_set():
+                        return None
+                else:
+                    output = subprocess.run(
+                        command,
+                        stdin=subprocess.DEVNULL,
+                        capture_output=True,
+                        text=True,
+                        encoding="utf-8",
+                        check=True,
+                        timeout=300,
+                        **options,
+                    ).stdout
                 path = (
-                    json.loads(result.stdout)["path"]
+                    json.loads(output)["path"]
                     if self.system == "win32"
-                    else result.stdout.removesuffix("\n")
+                    else output.removesuffix("\n")
                 )
                 if path is not None and not isinstance(path, str):
                     raise ValueError("Invalid folder result")

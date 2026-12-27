@@ -34,6 +34,10 @@ Retour utilisateur après installation : aucune installation manuelle ni modific
 
 Les versions et archives sont vérifiées par SHA256 à la construction. FFmpeg/LAME sont compilés depuis les sources LGPL pour les formats audio utiles à l’application, sans composants GPL/nonfree ; notices, sources correspondantes et recette de compilation voyagent avec le paquet. Le test Windows de l’application installée exige un Diagnostic prêt et une vraie conversion MP3 sans outils système. Voir [la recette autonome](design/134-windows-bundled-tools.md).
 
+## Windows 0.1.5 — #151 (27 décembre 2026)
+
+L’utilisateur travaille maintenant sur un PC Windows : ce système redevient prioritaire, sans remplacer le Mac. Le paquet Windows reçoit les fonctions du paquet Mac 0.1.5, la conversion des pochettes YouTube et des fenêtres de choix au premier plan, fermées avec l’application. Pas de signature commerciale. La recette physique reste à faire sur son poste. Voir [les changements](design/151-windows-0.1.5.md).
+
 ## Préparation publique — #86 (2 novembre 2026)
 
 Audit des secrets et des frontières de sécurité, licence MIT et README illustré sur données fictives. Le moteur reste local ; aucune fonctionnalité produit ni migration ajoutée. CI hébergée toujours manuelle. L’utilisateur a confirmé la conservation de l’historique ; la revue de publication inclut les scans #88 à #92. Voir [le rapport de préparation](security/public-readiness.md).

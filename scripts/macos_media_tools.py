@@ -6,11 +6,9 @@ import json
 import platform
 import shutil
 import subprocess
-import sysconfig
 import tarfile
 import tempfile
 import urllib.request
-from importlib.metadata import distribution
 from pathlib import Path
 
 
@@ -92,27 +90,6 @@ def compile_audio(work, lame, ffmpeg):
     run(ffmpeg, "make", "-j3", "ffmpeg", "ffprobe")
 
 
-def engine_notices(output):
-    """Include the frozen interpreter and direct dependencies' license files."""
-    notices = output / "licenses"
-    shutil.copyfile(Path(sysconfig.get_path("stdlib")) / "LICENSE.txt", notices / "Python.txt")
-    for package in (
-        "fastapi",
-        "mutagen",
-        "numpy",
-        "pillow",
-        "platformdirs",
-        "portalocker",
-        "uvicorn",
-        "pyinstaller",
-        "yt-dlp",
-        "yt-dlp-ejs",
-    ):
-        for path in distribution(package).files or ():
-            if ".dist-info/" in str(path) and path.name.startswith(("LICENSE", "COPYING")):
-                shutil.copyfile(path.locate(), notices / f"{package}-{path.stem}.txt")
-
-
 def build(lock, cache, output):
     if platform.system() != "Darwin" or platform.machine() != "arm64":
         raise RuntimeError("Construire le paquet Mac sur Apple Silicon.")
@@ -164,8 +141,5 @@ if __name__ == "__main__":
     parser.add_argument("lock", type=Path)
     parser.add_argument("cache", type=Path)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--engine-notices", action="store_true")
     args = parser.parse_args()
     build(args.lock, args.cache, args.output)
-    if args.engine_notices:
-        engine_notices(args.output)

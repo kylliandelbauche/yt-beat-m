@@ -34,7 +34,7 @@ Le sélecteur de tonalité flotte sous la cellule dans un cadre 224 × 52 ; ses 
 
 Un seul élément audio reste monté pour la piste active pendant recherches, filtres, consultation des fiches, profils, thèmes et changement de disposition. Le lecteur possède une position de lecture, précédent/suivant parmi les prods affichées et un volume vertical 72 × 224 avec mute/rétablissement. Les préférences audio existantes sont conservées. Les erreurs média disposent d’une relance.
 
-Les huit variantes Sobre/Lin/Sauge/Brume × clair/sombre utilisent les tokens natifs. Sobre clair est le défaut ; palette et mode sont mémorisés localement. Inter et Manrope sont servis localement avec leurs licences OFL et `font-display: optional`.
+Les huit variantes Sobre/Lin/Sauge/Brume × clair/sombre utilisent les tokens natifs. Sobre clair est le défaut ; palette et mode sont mémorisés localement. Inter et Manrope sont servis localement avec leurs licences OFL. Depuis #151, l’interface s’affiche une fois toutes les graisses chargées (deux secondes au plus), avec `font-display: block` : avec `optional`, un premier lancement lent sous Windows gardait la police système pour certaines graisses.
 
 ## Vérification locale
 

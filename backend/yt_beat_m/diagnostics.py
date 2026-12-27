@@ -23,6 +23,7 @@ def command_version(name: str, flag: str = "--version") -> str | None:
     try:
         result = subprocess.run(
             [executable, flag],
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             text=True,
             timeout=5,

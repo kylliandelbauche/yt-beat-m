@@ -1,4 +1,6 @@
 {
+  "productName": "Beat m",
+  "version": "0.1.5",
   "bundle": {
     "targets": ["nsis"],
     "icon": ["icons/icon.ico"],
