@@ -35,6 +35,8 @@ Décision du 28 novembre 2026 (#134) : l’installateur Windows doit inclure FFm
 
 Décision ultérieure du 28 novembre 2026 : ne plus lancer de VM ou runner Windows pour tester, y compris sur GitHub. Cette instruction remplace les autorisations de tests Windows ci-dessus. Le workflow Windows est manuel et désactivé côté GitHub ; aucun nouveau lancement sans demande explicite de l’utilisateur. Conserver les vérifications locales/Ubuntu et les résultats Windows déjà obtenus, sans les relancer.
 
+Décision du 27 décembre 2026 (#151) : l’utilisateur travaille sur Windows et autorise la réactivation du workflow Windows pour la mise à niveau 0.1.5, avec autant de lancements que nécessaire, puis sa désactivation. Hors de #151, la décision du 28 novembre s’applique toujours.
+
 ## Budget GitHub Actions
 
 Décision utilisateur du 3 novembre 2026, qui remplace la restriction manuelle du 29 octobre : le dépôt étant public, la CI applicative est automatique sur les PR vers main (Dependabot compris) et les push sur main, sur un runner standard ubuntu-latest. Le job conserve le nom stable Checks et un runner de repli pour les événements sans inputs. Ne pas remettre ces déclenchements en mode exclusivement manuel.
